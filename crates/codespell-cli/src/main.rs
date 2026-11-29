@@ -59,10 +59,7 @@ fn real_main() -> i32 {
             EX_USAGE
         }
         Err(run::Failure::Config(msg)) => {
-            let _ = writeln!(
-                std::io::stderr(),
-                "ERROR: ill-formed config file: {msg}"
-            );
+            let _ = writeln!(std::io::stderr(), "ERROR: ill-formed config file: {msg}");
             EX_CONFIG
         }
         Err(run::Failure::Io(msg)) => {

@@ -46,7 +46,6 @@ impl Section {
         self.entries.is_empty()
     }
 
-    #[must_use]
     pub fn iter(&self) -> impl Iterator<Item = &(String, String)> {
         self.entries.iter()
     }
@@ -66,6 +65,11 @@ impl Section {
 }
 
 /// Read one INI file and return its `[codespell]` section if present.
+///
+/// # Errors
+/// Returns the `configparser`-formatted message for an ill-formed file; the CLI
+/// prints it after `ERROR: ill-formed config file: ` and exits 78. A file that
+/// cannot be read at all is treated as absent, like `configparser.read`.
 pub fn read_ini(path: &Path) -> Result<Option<Section>, ConfigError> {
     let text = match std::fs::read(path) {
         Ok(b) => String::from_utf8_lossy(&b).into_owned(),
@@ -76,6 +80,9 @@ pub fn read_ini(path: &Path) -> Result<Option<Section>, ConfigError> {
 
 /// Parse INI text with `configparser` semantics. Split out from `read_ini` so
 /// the fuzz target can drive it without touching the filesystem.
+///
+/// # Errors
+/// Same as [`read_ini`]: a message in `configparser.Error.message` form.
 pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, ConfigError> {
     let source = source.to_string();
     let mut section: Option<Section> = None;
@@ -169,7 +176,11 @@ pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, Config
 /// and no double quote, with backslash escapes.
 #[must_use]
 pub fn py_repr(s: &str) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let quote = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -211,6 +222,14 @@ fn parse_option(line: &str) -> Option<(String, String)> {
 /// Read `[tool.codespell]` from a TOML file, converting values the way
 /// `_toml_to_parseconfig` does: `true` -> empty string, `false` -> omitted,
 /// arrays -> comma joined.
+///
+/// # Errors
+/// Returns a message for unparsable TOML, and for a `[tool.codespell]` entry
+/// that is not a table.
+///
+/// # Panics
+/// Panics only if the current directory cannot be represented, which cannot
+/// happen for a path built from a caller-supplied string.
 pub fn read_toml(path: &Path, required: bool) -> Result<Option<Section>, ConfigError> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
@@ -224,10 +243,7 @@ pub fn read_toml(path: &Path, required: bool) -> Result<Option<Section>, ConfigE
     let doc: toml::Value = text
         .parse()
         .map_err(|e| ConfigError(format!("{}: {e}", path.display())))?;
-    let Some(table) = doc
-        .get("tool")
-        .and_then(|t| t.get("codespell"))
-    else {
+    let Some(table) = doc.get("tool").and_then(|t| t.get("codespell")) else {
         return Ok(None);
     };
     let Some(map) = table.as_table() else {
@@ -241,13 +257,9 @@ pub fn read_toml(path: &Path, required: bool) -> Result<Option<Section>, ConfigE
         let converted = match v {
             toml::Value::Boolean(true) => Some(String::new()),
             toml::Value::Boolean(false) => None,
-            toml::Value::Array(items) => Some(
-                items
-                    .iter()
-                    .map(toml_scalar)
-                    .collect::<Vec<_>>()
-                    .join(","),
-            ),
+            toml::Value::Array(items) => {
+                Some(items.iter().map(toml_scalar).collect::<Vec<_>>().join(","))
+            }
             other => Some(toml_scalar(other)),
         };
         if let Some(val) = converted {

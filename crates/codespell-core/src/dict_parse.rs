@@ -63,6 +63,9 @@ fn is_ignorable(line: &str) -> bool {
 /// Parse one dictionary line into its key and entry, applying the apostrophe
 /// variant expansion. Returns `Ok(None)` for lines that carry no entry.
 ///
+/// # Errors
+/// The line does not contain exactly one `->` separator.
+///
 /// `line` must not carry a trailing newline (callers strip it).
 pub fn parse_line(line: &str) -> Result<Option<(EntryOwned, Option<EntryOwned>)>, ParseError> {
     if is_ignorable(line) {
@@ -78,14 +81,14 @@ pub fn parse_line(line: &str) -> Result<Option<(EntryOwned, Option<EntryOwned>)>
         }
     };
     let (key, data) = key;
-    let primary = make_entry(key.clone(), data.clone());
+    let primary = make_entry(key.clone(), &data);
 
     // "generate alternative misspellings/fixes" -- only when the key contains a
     // straight apostrophe, and the substitution is applied to the fix as well.
     let alt = if key.contains(ALT_CHARS.0) {
         Some(make_entry(
             key.replace(ALT_CHARS.0, ALT_CHARS.1),
-            data.replace(ALT_CHARS.0, ALT_CHARS.1),
+            &data.replace(ALT_CHARS.0, ALT_CHARS.1),
         ))
     } else {
         None
@@ -95,7 +98,8 @@ pub fn parse_line(line: &str) -> Result<Option<(EntryOwned, Option<EntryOwned>)>
 
 /// `add_misspelling`: strip, split the reason off at the last comma, and record
 /// whether the fix may be applied automatically.
-pub fn make_entry(key: String, data: String) -> EntryOwned {
+#[must_use]
+pub fn make_entry(key: String, data: &str) -> EntryOwned {
     let data = data.trim();
     let (data, fix, reason) = match data.rsplit_once(',') {
         Some((d, r)) => (d, false, r.trim_start()),
@@ -110,6 +114,7 @@ pub fn make_entry(key: String, data: String) -> EntryOwned {
 }
 
 /// Escape a string for inclusion in generated Rust source.
+#[must_use]
 pub fn rust_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');

@@ -520,12 +520,11 @@ fn parse_into(
             let mut j = 0;
             while j < chars.len() {
                 let c = chars[j];
-                let spec = match resolve_short(c) {
-                    Some(s) => s,
-                    None => {
-                        extras.push(tok.clone());
-                        break;
-                    }
+                let spec = if let Some(s) = resolve_short(c) {
+                    s
+                } else {
+                    extras.push(tok.clone());
+                    break;
                 };
                 if matches!(spec.kind, Kind::Flag(_) | Kind::Version | Kind::Help) {
                     if let Kind::Version = spec.kind {
@@ -542,10 +541,7 @@ fn parse_into(
                 }
                 // Option that takes a value: the rest of the cluster is the value.
                 let rest: String = chars[j + 1..].iter().collect();
-                if !rest.is_empty() {
-                    consume_value(spec, rest, args, version_text)?;
-                    j = chars.len();
-                } else {
+                if rest.is_empty() {
                     match argv.get(i + 1) {
                         Some(v) => {
                             consume_value(spec, v.clone(), args, version_text)?;
@@ -559,6 +555,9 @@ fn parse_into(
                             )))
                         }
                     }
+                } else {
+                    consume_value(spec, rest, args, version_text)?;
+                    j = chars.len();
                 }
             }
             i += 1;
@@ -570,7 +569,10 @@ fn parse_into(
     if extras.is_empty() {
         Ok(Parsed::Ok(args.clone()))
     } else {
-        Err(ParseError(format!("unrecognized arguments: {}", extras.join(" "))))
+        Err(ParseError(format!(
+            "unrecognized arguments: {}",
+            extras.join(" ")
+        )))
     }
 }
 
@@ -699,7 +701,9 @@ fn is_negative_number(tok: &str) -> bool {
     }
     match rest.split_once('.') {
         Some((a, b)) => {
-            a.chars().all(|c| c.is_ascii_digit()) && b.chars().all(|c| c.is_ascii_digit()) && !b.is_empty()
+            a.chars().all(|c| c.is_ascii_digit())
+                && b.chars().all(|c| c.is_ascii_digit())
+                && !b.is_empty()
         }
         None => false,
     }
@@ -707,7 +711,7 @@ fn is_negative_number(tok: &str) -> bool {
 
 /// `fromfile_prefix_chars="@"`: replace each `@PATH` argument with the lines of
 /// that file, shlex-split. argparse does **not** recurse, and a missing file is
-/// an immediate error carrying the OSError text.
+/// an immediate error carrying the `OSError` text.
 fn expand_at_files(argv: &[String]) -> Result<Vec<String>, ParseError> {
     let mut out = Vec::new();
     for tok in argv {
@@ -904,7 +908,7 @@ mod tests {
         assert_eq!(a.builtin, "clear,rare");
         assert_eq!(a.quiet_level, 34);
         assert_eq!(a.interactive, 0);
-        assert!(a.files.is_empty());
+        assert_eq!(a.files, [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -928,7 +932,11 @@ mod tests {
     #[test]
     fn ambiguous_abbreviation_is_an_error() {
         let e = parse("codespell", &argv("--i"), "2.4.3").unwrap_err();
-        assert!(e.0.starts_with("ambiguous option: --i could match"), "{}", e.0);
+        assert!(
+            e.0.starts_with("ambiguous option: --i could match"),
+            "{}",
+            e.0
+        );
     }
 
     #[test]

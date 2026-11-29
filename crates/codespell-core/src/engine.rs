@@ -10,9 +10,9 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::BufRead;
 
-use regex::Regex;
 use rustc_hash::FxHashSet;
 
 use crate::case;
@@ -20,7 +20,7 @@ use crate::dict::{Dict, Found};
 use crate::ignore;
 use crate::report::{CheckOutcome, Colors, Options, Quiet};
 use crate::text;
-use crate::word;
+use crate::word::{self, Pattern};
 
 /// Default `--uri-regex`, with its redundant `(?=$|\s)` lookahead dropped:
 /// `[^\s]+` already stops at the last non-space character, so the lookahead can
@@ -42,10 +42,10 @@ pub struct Engine<'d> {
     dict: &'d Dict,
     colors: Colors,
     pub opts: Options,
-    word_re: Option<Regex>,
-    ignore_re: Option<Regex>,
-    uri_re: Regex,
-    multiline_re: Option<Regex>,
+    word_re: Option<Pattern>,
+    ignore_re: Option<Pattern>,
+    uri_re: Pattern,
+    multiline_re: Option<Pattern>,
     ignore_cased: FxHashSet<String>,
     uri_ignore: FxHashSet<String>,
     exclude_lines: FxHashSet<String>,
@@ -64,19 +64,25 @@ pub struct EngineInputs {
 }
 
 impl<'d> Engine<'d> {
+    /// Compile the engine's patterns.
+    ///
+    /// # Errors
+    /// One of the user-supplied regular expressions does not compile.
     pub fn new(dict: &'d Dict, opts: Options, inp: EngineInputs) -> Result<Self, EngineError> {
         let word_re = match inp.word_regex.as_deref() {
-            Some(p) if p != word::WORD_REGEX_DEF => Some(Regex::new(p).map_err(EngineError::Regex)?),
+            Some(p) if p != word::WORD_REGEX_DEF => {
+                Some(Pattern::new(p).map_err(EngineError::Regex)?)
+            }
             _ => None,
         };
         let ignore_re = match inp.ignore_regex.as_deref() {
-            Some(p) => Some(Regex::new(p).map_err(EngineError::Regex)?),
+            Some(p) => Some(Pattern::new(p).map_err(EngineError::Regex)?),
             None => None,
         };
-        let uri_re = Regex::new(inp.uri_regex.as_deref().unwrap_or(URI_REGEX_DEF))
+        let uri_re = Pattern::new(inp.uri_regex.as_deref().unwrap_or(URI_REGEX_DEF))
             .map_err(EngineError::Regex)?;
         let multiline_re = match inp.ignore_multiline_regex.as_deref() {
-            Some(p) => Some(Regex::new(&format!("(?s){p}")).map_err(EngineError::Regex)?),
+            Some(p) => Some(Pattern::new(&format!("(?s){p}")).map_err(EngineError::Regex)?),
             None => None,
         };
         Ok(Self {
@@ -94,11 +100,13 @@ impl<'d> Engine<'d> {
     }
 
     /// Check a whole file's text (already decoded), returning buffered output.
+    #[must_use]
     pub fn check_text(&self, filename: &str, text: &str) -> CheckOutcome {
         self.check_text_with::<dyn Interact>(filename, text, None)
     }
 
     /// Check text, optionally driving `-i` prompts.
+    #[must_use]
     pub fn check_text_with<I: Interact + ?Sized>(
         &self,
         filename: &str,
@@ -131,7 +139,7 @@ impl<'d> Engine<'d> {
                 &mut overlay,
                 &mut out.stdout,
                 &mut summary,
-                interact.as_mut().map(|x| &mut **x),
+                interact.as_deref_mut(),
             );
             out.bad_count += bad;
             changes.extend(made);
@@ -157,17 +165,18 @@ impl<'d> Engine<'d> {
             && filename != "-"
             && self.opts.quiet_level & Quiet::FIXES == 0
         {
-            out.stderr.push_str(&format!(
-                "{}FIXED:{} {}{}{}\n",
+            let _ = writeln!(
+                out.stderr,
+                "{}FIXED:{} {}{}{}",
                 self.colors.fword,
                 self.colors.disable,
                 self.colors.file,
                 filename,
                 self.colors.disable
-            ));
+            );
             for (line_num, wrong, right) in &changes {
                 let (cf, cl, cw, cr) = self.colorize(filename, *line_num, wrong, right);
-                out.stderr.push_str(&format!("  {cf}:{cl}: {cw} ==> {cr}\n"));
+                let _ = writeln!(out.stderr, "  {cf}:{cl}: {cw} ==> {cr}");
             }
         }
         out.summary = summary.into_iter().collect();
@@ -198,15 +207,15 @@ impl<'d> Engine<'d> {
         let mut fragments = Vec::new();
         let mut line_number = 0usize;
         let mut pos = 0usize;
-        for m in re.find_iter(text) {
-            let lines = py_splitlines(&text[pos..m.start()]);
+        for (ms, me) in re.find_all(text) {
+            let lines = py_splitlines(&text[pos..ms]);
             fragments.push((false, line_number, lines.clone()));
             line_number += lines.len();
-            let mlines = py_splitlines(m.as_str());
+            let mlines = py_splitlines(&text[ms..me]);
             let n = mlines.len();
             fragments.push((true, line_number, mlines));
             line_number += n.saturating_sub(1);
-            pos = m.end();
+            pos = me;
         }
         fragments.push((false, line_number, py_splitlines(&text[pos..])));
         fragments
@@ -239,7 +248,7 @@ impl<'d> Engine<'d> {
             };
             out.bad_count += 1;
             let (cf, _, cw, cr) = self.colorize(filename, 0, word, &fixword);
-            out.stdout.push_str(&format!("{cf}: {cw} ==> {cr}{creason}\n"));
+            let _ = writeln!(out.stdout, "{cf}: {cw} ==> {cr}{creason}");
         }
     }
 
@@ -249,12 +258,12 @@ impl<'d> Engine<'d> {
     /// (bug-compatibly) also used to index the *original* line.
     fn tokenize<'t>(&self, text: &'t str) -> (Cow<'t, str>, Vec<(usize, usize)>) {
         let buf = match &self.ignore_re {
-            Some(re) => Cow::Owned(re.replace_all(text, " ").into_owned()),
+            Some(re) => Cow::Owned(re.replace_all_space(text)),
             None => Cow::Borrowed(text),
         };
         let ranges = match &self.word_re {
             None => word::scan_default(&buf),
-            Some(re) => re.find_iter(&buf).map(|m| (m.start(), m.end())).collect(),
+            Some(re) => re.find_all(&buf),
         };
         (buf, ranges)
     }
@@ -327,7 +336,7 @@ impl<'d> Engine<'d> {
 
             let blanked;
             let work = if self.uri_ignore.contains("*") {
-                blanked = self.uri_re.replace_all(line, " ").into_owned();
+                blanked = self.uri_re.replace_all_space(line);
                 blanked.as_str()
             } else {
                 line
@@ -345,9 +354,9 @@ impl<'d> Engine<'d> {
                         if !self.uri_ignore.contains(uri_word) {
                             continue;
                         }
-                        if let Some(k) = (0..ranges.len()).find(|&k| {
-                            !drop[k] && &tokenbuf[ranges[k].0..ranges[k].1] == uri_word
-                        }) {
+                        if let Some(k) = (0..ranges.len())
+                            .find(|&k| !drop[k] && &tokenbuf[ranges[k].0..ranges[k].1] == uri_word)
+                        {
                             drop[k] = true;
                         }
                     }
@@ -374,7 +383,9 @@ impl<'d> Engine<'d> {
                 // a typo of `name`, unless stripping the escape letter still
                 // yields a known misspelling.
                 if ms > 0 {
-                    let before = line.get(..ms.min(line.len())).and_then(|s| s.chars().next_back());
+                    let before = line
+                        .get(..ms.min(line.len()))
+                        .and_then(|s| s.chars().next_back());
                     if before == Some('\\')
                         && matches!(
                             word.as_bytes().first(),
@@ -398,7 +409,7 @@ impl<'d> Engine<'d> {
                         context_shown = true;
                         print_context(lines, i, ctx, stdout);
                     }
-                    if let Some(inter) = interact.as_mut().map(|x| &mut **x) {
+                    if let Some(inter) = interact.as_deref_mut() {
                         // Python passes `lines[i]`, i.e. the line as rewritten by
                         // any earlier match on it.
                         let prompt_line: &str =
@@ -455,14 +466,15 @@ impl<'d> Engine<'d> {
                 }
                 let (cf, cl, cw, cr) = self.colorize(filename, line_number + 1, word, &fixword);
                 if filename != "-" {
-                    stdout.push_str(&format!("{cf}:{cl}: {cw} ==> {cr}{creason}\n"));
+                    let _ = writeln!(stdout, "{cf}:{cl}: {cw} ==> {cr}{creason}");
                 } else if self.opts.stdin_single_line {
-                    stdout.push_str(&format!("{cl}: {cw} ==> {cr}{creason}\n"));
+                    let _ = writeln!(stdout, "{cl}: {cw} ==> {cr}{creason}");
                 } else {
-                    stdout.push_str(&format!(
-                        "{cl}: {}\n\t{cw} ==> {cr}{creason}\n",
+                    let _ = writeln!(
+                        stdout,
+                        "{cl}: {}\n\t{cw} ==> {cr}{creason}",
                         text::strip(line)
-                    ));
+                    );
                 }
             }
         }
@@ -482,7 +494,10 @@ fn reason_text(found: Found<'_>, quiet: u32, colors: Colors) -> Option<String> {
         if quiet & Quiet::DISABLED_FIXES != 0 {
             return None;
         }
-        Some(format!("  | {}{}{}", colors.file, found.reason, colors.disable))
+        Some(format!(
+            "  | {}{}{}",
+            colors.file, found.reason, colors.disable
+        ))
     }
 }
 
@@ -505,20 +520,8 @@ fn lower(s: &str) -> Cow<'_, str> {
 }
 
 /// `uri_regex.findall(line)`, returning the spans of the capturing group.
-fn uri_spans(re: &Regex, line: &str) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    if re.captures_len() > 1 {
-        for caps in re.captures_iter(line) {
-            if let Some(m) = caps.get(1) {
-                out.push((m.start(), m.end()));
-            }
-        }
-    } else {
-        for m in re.find_iter(line) {
-            out.push((m.start(), m.end()));
-        }
-    }
-    out
+fn uri_spans(re: &Pattern, line: &str) -> Vec<(usize, usize)> {
+    re.group1_spans(line)
 }
 
 /// Python `str.splitlines(True)`.
@@ -588,14 +591,16 @@ fn sub_word_bounded(line: &str, word: &str, fixword: &str) -> String {
 }
 
 /// `print_context`: `>` marks the matching line, `:` its neighbours.
+/// Clamped to the fragment, exactly like the oracle's `0 <= i < len(lines)`.
 fn print_context(lines: &[&str], index: usize, ctx: (usize, usize), stdout: &mut String) {
-    let lo = index as i64 - ctx.0 as i64;
-    let hi = index as i64 + ctx.1 as i64;
-    for i in lo..=hi {
-        if i >= 0 && (i as usize) < lines.len() {
-            let marker = if i as usize == index { '>' } else { ':' };
-            stdout.push_str(&format!("{marker} {}\n", text::rstrip(lines[i as usize])));
-        }
+    if lines.is_empty() {
+        return;
+    }
+    let lo = index.saturating_sub(ctx.0);
+    let hi = index.saturating_add(ctx.1).min(lines.len() - 1);
+    for (i, line) in lines.iter().enumerate().take(hi + 1).skip(lo) {
+        let marker = if i == index { '>' } else { ':' };
+        let _ = writeln!(stdout, "{marker} {}", text::rstrip(line));
     }
 }
 
@@ -630,9 +635,10 @@ fn ask_for_word_fix<I: Interact + ?Sized>(
     if fix && interactivity & 1 != 0 {
         let mut r = String::new();
         while r.is_empty() {
-            stdout.push_str(&format!(
+            let _ = write!(
+                stdout,
                 "{cfilename}:{cline}: {line_ui}\t{wrongword} ==> {fixword} (Y/n) "
-            ));
+            );
             inter.flush(stdout);
             r = inter.read_line().unwrap_or_default().trim().to_uppercase();
             if r.is_empty() {
@@ -650,11 +656,12 @@ fn ask_for_word_fix<I: Interact + ?Sized>(
         let opt: Vec<&str> = data.split(',').map(str::trim).collect();
         let mut chosen: Option<String> = None;
         loop {
-            stdout.push_str(&format!(
+            let _ = write!(
+                stdout,
                 "{cfilename}:{cline}: {line_ui} Choose an option (blank for none): "
-            ));
+            );
             for (i, o) in opt.iter().enumerate() {
-                stdout.push_str(&format!(" {i}) {}", case::fix_case(wrongword, o)));
+                let _ = write!(stdout, " {i}) {}", case::fix_case(wrongword, o));
             }
             stdout.push_str(": ");
             inter.flush(stdout);
@@ -681,6 +688,8 @@ fn ask_for_word_fix<I: Interact + ?Sized>(
 
 /// Read stdin as text the way `sys.stdin` does: UTF-8 with universal newline
 /// translation (`\r\n` and `\r` both become `\n`).
+/// # Errors
+/// The reader failed, for example on a closed or interrupted stdin.
 pub fn read_stdin_text(reader: &mut impl BufRead) -> std::io::Result<String> {
     let mut raw = Vec::new();
     reader.read_to_end(&mut raw)?;

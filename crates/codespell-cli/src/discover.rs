@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// A faithful port of CPython's `fnmatch.translate` (3.12).
+/// A faithful port of `CPython`'s `fnmatch.translate` (3.12).
 ///
 /// The parts that matter and are easy to get wrong:
 ///
@@ -68,9 +68,7 @@ fn translate_body(pat: &str) -> String {
                     res.push(Item::Lit("\\[".to_string()));
                 } else {
                     let mut stuff = slice(&p, i, j);
-                    if !stuff.contains('-') {
-                        stuff = stuff.replace('\\', "\\\\");
-                    } else {
+                    if stuff.contains('-') {
                         let mut chunks: Vec<String> = Vec::new();
                         let mut k = if p[i] == '!' { i + 2 } else { i + 1 };
                         loop {
@@ -113,6 +111,8 @@ fn translate_body(pat: &str) -> String {
                             .map(|s| s.replace('\\', "\\\\").replace('-', "\\-"))
                             .collect::<Vec<_>>()
                             .join("-");
+                    } else {
+                        stuff = stuff.replace('\\', "\\\\");
                     }
                     // Escape set operations (&&, ~~ and ||).
                     let mut escaped = String::with_capacity(stuff.len());
@@ -334,7 +334,7 @@ mod tests {
         assert!(!re("a[b").is_match("ab"));
     }
 
-    /// CPython 3.12: `[z-a]` is a range-inverted class, which `translate()`
+    /// `CPython` 3.12: `[z-a]` is a range-inverted class, which `translate()`
     /// repairs into a pattern that never matches rather than raising.
     #[test]
     fn inverted_range_never_matches() {
@@ -344,14 +344,14 @@ mod tests {
         }
     }
 
-    /// CPython 3.12: `[]]` is a class containing `]`.
+    /// `CPython` 3.12: `[]]` is a class containing `]`.
     #[test]
     fn leading_close_bracket_is_literal_in_class() {
         assert!(re("[]]").is_match("]"));
         assert!(!re("[]]").is_match("x"));
     }
 
-    /// CPython 3.12: `[!]` consumes the `!` and `]` while scanning for the
+    /// `CPython` 3.12: `[!]` consumes the `!` and `]` while scanning for the
     /// closing bracket, so it degrades to the literal `[!]`.
     #[test]
     fn lone_bang_class_is_literal() {

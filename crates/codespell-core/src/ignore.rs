@@ -46,7 +46,7 @@ fn search_directive(line: &str, tag: &str, guard_dash: bool) -> Option<(usize, u
         let mut chars = before.char_indices().rev().peekable();
         let mut boundary_ok = false;
         let mut match_start = 0;
-        while let Some((i, c)) = chars.next() {
+        for (i, c) in chars.by_ref() {
             if is_s(c) {
                 continue;
             }
@@ -166,10 +166,10 @@ mod tests {
         let m = search_inline_ignore("// codespell:ignore foo,bar").unwrap();
         assert_eq!(split_words(&m.2), vec!["foo", "bar"]);
         let m = search_inline_ignore("// codespell:ignore").unwrap();
-        assert!(split_words(&m.2).is_empty());
+        assert_eq!(split_words(&m.2), [] as [std::string::String; 0]);
         // Trailing spaces are not part of the word list.
         let m = search_inline_ignore("// codespell:ignore   ").unwrap();
-        assert!(split_words(&m.2).is_empty());
+        assert_eq!(split_words(&m.2), [] as [std::string::String; 0]);
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! behaviour and codespell's `FileOpener`.
 
 use std::borrow::Cow;
+use std::fmt::Write as _;
 
 /// How a file was decoded, and therefore how it must be encoded on write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,7 +10,10 @@ pub enum Encoding {
     Utf8,
     Latin1,
     /// A chardet-detected charset, only reachable with `-e`.
-    Detected { label: &'static str, index: u8 },
+    Detected {
+        label: &'static str,
+        index: u8,
+    },
 }
 
 impl Encoding {
@@ -25,7 +29,7 @@ impl Encoding {
 }
 
 /// Python's `str.rstrip()` with no arguments: strips characters for which
-/// `str.isspace()` is true, which is the Unicode White_Space property plus the
+/// `str.isspace()` is true, which is the Unicode `White_Space` property plus the
 /// four C0 separators Python treats as space.
 #[must_use]
 pub fn rstrip(s: &str) -> &str {
@@ -60,7 +64,7 @@ pub fn split_lines_keep_ends(text: &str) -> Vec<&str> {
     while i < bytes.len() {
         match bytes[i] {
             b'\n' => {
-                out.push(&text[start..i + 1]);
+                out.push(&text[start..=i]);
                 i += 1;
                 start = i;
             }
@@ -69,7 +73,7 @@ pub fn split_lines_keep_ends(text: &str) -> Vec<&str> {
                     out.push(&text[start..i + 2]);
                     i += 2;
                 } else {
-                    out.push(&text[start..i + 1]);
+                    out.push(&text[start..=i]);
                     i += 1;
                 }
                 start = i;
@@ -95,26 +99,27 @@ pub fn is_text_file(bytes: &[u8]) -> bool {
 ///
 /// Returns the decoded text, the encoding, and the warnings that the oracle
 /// would have written to stderr (in order).
+#[must_use]
 pub fn decode_internal(
     filename: &str,
     bytes: &[u8],
     quiet_level: u32,
 ) -> (String, Encoding, String) {
     let mut warn = String::new();
-    match std::str::from_utf8(bytes) {
-        Ok(s) => (s.to_string(), Encoding::Utf8, warn),
-        Err(_) => {
-            // `open_with_internal`: the UnicodeDecodeError warning is printed
-            // while still on the utf-8 attempt, then the next attempt announces
-            // itself.
-            if quiet_level & crate::report::Quiet::ENCODING == 0 {
-                warn.push_str(&format!(
-                    "WARNING: Cannot decode file using encoding \"utf-8\": {filename}\n"
-                ));
-                warn.push_str("WARNING: Trying next encoding \"iso-8859-1\"\n");
-            }
-            (decode_latin1(bytes), Encoding::Latin1, warn)
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        (s.to_string(), Encoding::Utf8, warn)
+    } else {
+        // `open_with_internal`: the UnicodeDecodeError warning is printed
+        // while still on the utf-8 attempt, then the next attempt announces
+        // itself.
+        if quiet_level & crate::report::Quiet::ENCODING == 0 {
+            let _ = writeln!(
+                warn,
+                "WARNING: Cannot decode file using encoding \"utf-8\": {filename}"
+            );
+            warn.push_str("WARNING: Trying next encoding \"iso-8859-1\"\n");
         }
+        (decode_latin1(bytes), Encoding::Latin1, warn)
     }
 }
 
@@ -196,6 +201,6 @@ mod tests {
     fn encoding_warnings_can_be_quieted() {
         let raw = b"caf\xe9\n";
         let (_, _, warn) = decode_internal("f", raw, crate::report::Quiet::ENCODING);
-        assert!(warn.is_empty());
+        assert_eq!(warn, "");
     }
 }

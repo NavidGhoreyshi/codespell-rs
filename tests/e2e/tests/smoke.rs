@@ -144,9 +144,7 @@ fn copy_tree(src: &Path, dst: &Path) {
     }
 }
 
-/// Snapshot every regular file under `root` as (relative path, bytes).
 fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
-    let mut out = BTreeMap::new();
     fn walk(root: &Path, base: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         let Ok(rd) = std::fs::read_dir(base) else {
             return;
@@ -172,6 +170,7 @@ fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
             }
         }
     }
+    let mut out = BTreeMap::new();
     walk(root, root, &mut out);
     out
 }
@@ -205,7 +204,9 @@ fn normalise(bytes: &[u8], work: &Path) -> Vec<u8> {
     text.into_bytes()
 }
 
+/// Snapshot every regular file under `root` as (relative path, bytes).
 #[test]
+#[allow(clippy::too_many_lines)] // one case per directory, driven from a table
 fn e2e_cases_match_the_oracle() {
     let cases = discover_cases();
     assert!(!cases.is_empty(), "no e2e cases found");
@@ -356,7 +357,11 @@ fn e2e_cases_match_the_oracle() {
         ran += 1;
         if !case_failures.is_empty() {
             if matches!(wanted, CaseExpectation::Recorded) {
-                eprintln!("known-divergence {}: {}", case.name, case_failures.join("; "));
+                eprintln!(
+                    "known-divergence {}: {}",
+                    case.name,
+                    case_failures.join("; ")
+                );
             } else {
                 failures.push(format!("{}:\n  {}", case.name, case_failures.join("\n  ")));
             }
@@ -365,14 +370,13 @@ fn e2e_cases_match_the_oracle() {
     }
 
     assert!(ran > 0, "no cases ran");
-    if !failures.is_empty() {
-        panic!(
-            "{} of {} e2e cases failed:\n\n{}",
-            failures.len(),
-            ran,
-            failures.join("\n\n")
-        );
-    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} e2e cases failed:\n\n{}",
+        failures.len(),
+        ran,
+        failures.join("\n\n")
+    )
 }
 
 enum CaseExpectation {

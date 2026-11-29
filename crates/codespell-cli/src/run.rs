@@ -72,7 +72,10 @@ fn parse_all(
 
     let mut section = Section::default();
     for tf in &toml_files {
-        match config::read_toml(Path::new(tf), toml_required && tf == first.toml.as_ref().unwrap()) {
+        match config::read_toml(
+            Path::new(tf),
+            toml_required && tf == first.toml.as_ref().unwrap(),
+        ) {
             Ok(Some(sec)) => {
                 for (k, v) in sec.iter() {
                     section.set(k.clone(), v.clone());
@@ -134,7 +137,6 @@ fn usage_error(msg: impl Into<String>) -> Failure {
 
 #[allow(clippy::too_many_lines)]
 fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Failure> {
-
     if opts.quiet_level & 32 == 0 {
         let mut out = std::io::stdout().lock();
         if !used_cfg_files.is_empty() {
@@ -158,7 +160,7 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
     // ---- regexes
     let word_regex = opts.regex.clone();
     if let Some(p) = &word_regex {
-        if let Err(e) = regex::Regex::new(p) {
+        if let Err(e) = codespell_core::word::Pattern::new(p) {
             return Err(usage_error(format!(
                 "ERROR: invalid --regex \"{p}\" ({})",
                 py_regex_error(&e)
@@ -166,7 +168,7 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
         }
     }
     if let Some(p) = &opts.ignore_regex {
-        if let Err(e) = regex::Regex::new(p) {
+        if let Err(e) = codespell_core::word::Pattern::new(p) {
             return Err(usage_error(format!(
                 "ERROR: invalid --ignore-regex \"{p}\" ({})",
                 py_regex_error(&e)
@@ -174,7 +176,7 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
         }
     }
     if let Some(p) = &opts.ignore_multiline_regex {
-        if let Err(e) = regex::Regex::new(&format!("(?s){p}")) {
+        if let Err(e) = codespell_core::word::Pattern::new(&format!("(?s){p}")) {
             return Err(usage_error(format!(
                 "ERROR: invalid --ignore-multiline-regex \"{p}\" ({})",
                 py_regex_error(&e)
@@ -182,7 +184,7 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
         }
     }
     if let Some(p) = &opts.uri_regex {
-        if let Err(e) = regex::Regex::new(p) {
+        if let Err(e) = codespell_core::word::Pattern::new(p) {
             return Err(usage_error(format!(
                 "ERROR: invalid --uri-regex \"{p}\" ({})",
                 py_regex_error(&e)
@@ -220,7 +222,12 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
     let uri_ignore: FxHashSet<String> = uri_lower.union(&uri_cased).cloned().collect();
 
     // ---- dictionaries
-    let dict_specs = flatten(&opts.dictionary.clone().unwrap_or_else(|| vec!["-".to_string()]));
+    let dict_specs = flatten(
+        &opts
+            .dictionary
+            .clone()
+            .unwrap_or_else(|| vec!["-".to_string()]),
+    );
     let mut tables: Vec<&'static [dict::Entry]> = Vec::new();
     let mut custom: Vec<String> = Vec::new();
     for d in &dict_specs {
@@ -235,7 +242,9 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
             }
         } else {
             if !Path::new(d).is_file() {
-                return Err(usage_error(format!("ERROR: cannot find dictionary file: {d}")));
+                return Err(usage_error(format!(
+                    "ERROR: cannot find dictionary file: {d}"
+                )));
             }
             custom.push(d.clone());
         }
@@ -254,8 +263,7 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
                 dict.push_static(t);
             }
         } else {
-            dict.load_file(Path::new(d))
-                .map_err(Failure::Io)?;
+            dict.load_file(Path::new(d)).map_err(Failure::Io)?;
         }
     }
     let _ = (tables, custom);
@@ -294,7 +302,9 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
     // ---- skip globs
     let skip_patterns = opts.skip.as_ref().map_or_else(Vec::new, |s| flatten(s));
     let glob = GlobMatch::new(&skip_patterns).map_err(|_| {
-        usage_error("ERROR: --skip/-S has been fed an invalid glob, try escaping special characters")
+        usage_error(
+            "ERROR: --skip/-S has been fed an invalid glob, try escaping special characters",
+        )
     })?;
 
     if opts.files.is_empty() {
@@ -403,13 +413,14 @@ fn py_regex_error(e: &regex::Error) -> String {
     if s.contains("unrecognized escape") {
         return "bad escape".to_string();
     }
-    s.lines().next().unwrap_or("invalid regular expression").to_string()
+    s.lines()
+        .next()
+        .unwrap_or("invalid regular expression")
+        .to_string()
 }
 
 /// `_codespell.process_ignore_words` over a comma separated option.
-fn parse_ignore_words(
-    option: Option<&[String]>,
-) -> (FxHashSet<String>, FxHashSet<String>) {
+fn parse_ignore_words(option: Option<&[String]>) -> (FxHashSet<String>, FxHashSet<String>) {
     let mut lower = FxHashSet::default();
     let mut cased = FxHashSet::default();
     if let Some(list) = option {
@@ -456,7 +467,11 @@ fn check_one(
                 return o;
             }
         };
-        let mut o = engine.check_text_with("-", &text, interact.as_deref_mut().map(|i| i as &mut dyn Interact));
+        let mut o = engine.check_text_with(
+            "-",
+            &text,
+            interact.as_deref_mut().map(|i| i as &mut dyn Interact),
+        );
         if o.changed {
             // `parse_file` prints the rewritten content after a `---` marker.
             let mut s = String::from("---\n");
@@ -498,7 +513,7 @@ fn check_one(
         text::decode_internal(&target.display, &bytes, engine.opts.quiet_level)
     };
     o.stderr = warn;
-    let mut res = engine.check_text_with(&target.display, &body, interact.as_deref_mut());
+    let mut res = engine.check_text_with(&target.display, &body, interact);
     res.stderr = format!("{}{}", o.stderr, res.stderr);
     if res.changed {
         if let Some(lines) = &res.lines {
@@ -530,7 +545,11 @@ fn decode_detected(bytes: &[u8], quiet: u32) -> (String, Encoding, String) {
         (2, leak_label(label))
     };
     let _ = quiet;
-    (decoded.into_owned(), Encoding::Detected { label, index }, String::new())
+    (
+        decoded.into_owned(),
+        Encoding::Detected { label, index },
+        String::new(),
+    )
 }
 
 fn leak_label(label: &str) -> &'static str {

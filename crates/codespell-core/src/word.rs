@@ -47,7 +47,10 @@ fn unicode_alpha_or_numeric(c: char) -> bool {
 }
 
 /// Compile the word pattern. `-r` patterns are first translated from Python
-/// syntax where a mechanical translation exists (see `crate::word::translate`).
+/// syntax where a mechanical translation exists (see [`compile_word_regex`]).
+///
+/// # Errors
+/// The pattern is not a valid regular expression for the `regex` crate.
 pub fn compile_word_regex(pattern: &str) -> Result<Regex, regex::Error> {
     Regex::new(pattern)
 }
@@ -109,10 +112,8 @@ mod tests {
             "ascii_123 -dash- dead'beef ’curly’ ﬁne ½ ² µ ǅǆ İstanbul ",
             "a\u{200d}b a\u{301}c \u{203f}x emoji:🎉 _ __ --- ''' ’’’",
         );
-        let want: Vec<(usize, usize)> = re
-            .find_iter(sample)
-            .map(|m| (m.start(), m.end()))
-            .collect();
+        let want: Vec<(usize, usize)> =
+            re.find_iter(sample).map(|m| (m.start(), m.end())).collect();
         assert_eq!(scan_default(sample), want);
     }
 
@@ -126,5 +127,87 @@ mod tests {
         assert!(!is_word_char('\u{301}'));
         // ZWJ is Rust-\w (Join_Control) but Python-\w rejects it.
         assert!(!is_word_char('\u{200d}'));
+    }
+}
+
+/// A compiled user pattern: the linear-time `regex` engine when the pattern
+/// allows it, `fancy-regex` when it uses lookaround or a backreference.
+///
+/// Python's `re` supports both, so a port that only had the `regex` crate would
+/// reject patterns the oracle accepts. The fallback is only reached for
+/// patterns the fast engine cannot compile, so the hot path never backtracks.
+pub enum Pattern {
+    Fast(Regex),
+    Fancy(fancy_regex::Regex),
+}
+
+impl Pattern {
+    /// # Errors
+    /// Neither engine could compile the pattern. The error is the `regex`
+    /// crate's, because its wording is the one the CLI maps onto `re.error`.
+    pub fn new(src: &str) -> Result<Self, regex::Error> {
+        match Regex::new(src) {
+            Ok(r) => Ok(Pattern::Fast(r)),
+            Err(fast_err) => match fancy_regex::Regex::new(src) {
+                Ok(r) => Ok(Pattern::Fancy(r)),
+                Err(_) => Err(fast_err),
+            },
+        }
+    }
+
+    /// All non-overlapping matches, left to right.
+    #[must_use]
+    pub fn find_all(&self, text: &str) -> Vec<(usize, usize)> {
+        match self {
+            Pattern::Fast(r) => r.find_iter(text).map(|m| (m.start(), m.end())).collect(),
+            // A backtracking limit error ends the scan rather than panicking.
+            Pattern::Fancy(r) => r
+                .find_iter(text)
+                .map_while(Result::ok)
+                .map(|m| (m.start(), m.end()))
+                .collect(),
+        }
+    }
+
+    /// The spans of capturing group 1, which is what `re.findall` returns for a
+    /// pattern with one group (`--uri-regex`).
+    #[must_use]
+    pub fn group1_spans(&self, text: &str) -> Vec<(usize, usize)> {
+        match self {
+            Pattern::Fast(r) => {
+                if r.captures_len() > 1 {
+                    r.captures_iter(text)
+                        .filter_map(|c| c.get(1))
+                        .map(|m| (m.start(), m.end()))
+                        .collect()
+                } else {
+                    r.find_iter(text).map(|m| (m.start(), m.end())).collect()
+                }
+            }
+            Pattern::Fancy(r) => {
+                let mut out = Vec::new();
+                for caps in r.captures_iter(text).map_while(Result::ok) {
+                    if let Some(m) = caps.get(1) {
+                        out.push((m.start(), m.end()));
+                    }
+                }
+                out
+            }
+        }
+    }
+
+    /// `re.sub(pattern, " ", text)`.
+    #[must_use]
+    pub fn replace_all_space(&self, text: &str) -> String {
+        match self {
+            Pattern::Fast(r) => r.replace_all(text, " ").into_owned(),
+            Pattern::Fancy(r) => r.replace_all(text, " ").into_owned(),
+        }
+    }
+
+    /// Whether this pattern needs the backtracking engine.
+    #[must_use]
+    pub fn is_fancy(&self) -> bool {
+        matches!(self, Pattern::Fancy(_))
     }
 }

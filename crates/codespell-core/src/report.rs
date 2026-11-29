@@ -19,7 +19,10 @@ impl Quiet {
     pub const ALL: &'static [(u32, &'static str)] = &[
         (Self::ENCODING, "wrong encoding warnings"),
         (Self::BINARY_FILE, "binary file warnings"),
-        (Self::DISABLED_FIXES, "warnings about disabled automatic fixes"),
+        (
+            Self::DISABLED_FIXES,
+            "warnings about disabled automatic fixes",
+        ),
         (Self::NON_AUTOMATIC_FIXES, "reports of non-automatic fixes"),
         (Self::FIXES, "the list of fixed files"),
         (Self::CONFIG_FILES, "the list of configuration files"),
@@ -87,6 +90,11 @@ pub struct CheckOutcome {
 }
 
 /// The options that shape matching and output (as opposed to file discovery).
+///
+/// One bool per CLI flag, deliberately: this mirrors the option set rather than
+/// modelling it as an enum, so that "which flags are on" stays greppable against
+/// `_codespell.py`.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct Options {
     pub colors: bool,
@@ -181,10 +189,7 @@ mod tests {
 
         // len 15 -> width 0 -> no padding.
         let k = "a".repeat(15);
-        assert_eq!(
-            format_summary(&[(k.clone(), 7)]),
-            format!("{k}7")
-        );
+        assert_eq!(format_summary(&[(k.clone(), 7)]), format!("{k}7"));
 
         // len 20 -> Python's "-5" spec is sign '-' plus width 5 -> right align.
         let k = "b".repeat(20);

@@ -19,7 +19,7 @@ pub struct Entry {
 include!(concat!(env!("OUT_DIR"), "/builtin_dicts.rs"));
 
 /// The builtin dictionaries, in `_builtin_dictionaries` order.
-const BUILTINS: &[(&str, &'static [Entry])] = &[
+const BUILTINS: &[(&str, &[Entry])] = &[
     ("clear", BUILTIN_CLEAR),
     ("rare", BUILTIN_RARE),
     ("informal", BUILTIN_INFORMAL),
@@ -67,10 +67,7 @@ pub struct Found<'a> {
 /// Resolve a `--builtin` name to its table.
 #[must_use]
 pub fn builtin(name: &str) -> Option<&'static [Entry]> {
-    BUILTINS
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map(|(_, t)| *t)
+    BUILTINS.iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
 }
 
 /// `_select_builtin_dictionary`: expand a comma separated list (including
@@ -80,6 +77,9 @@ pub fn builtin(name: &str) -> Option<&'static [Entry]> {
 /// to dictionaries, so the resulting order is alphabetical by name rather than
 /// the order the user typed them. Later dictionaries override earlier ones, so
 /// that ordering is observable. `Err(name)` is the unknown builtin.
+/// # Errors
+/// Returns the unknown dictionary name so the caller can print the oracle's
+/// `ERROR: Unknown builtin dictionary: <name>`.
 pub fn select_builtin(option: &str) -> Result<Vec<&'static [Entry]>, String> {
     let mut use_names: Vec<&str> = option.split(',').collect();
     use_names.sort_unstable();
@@ -272,9 +272,7 @@ mod tests {
             .find(|e| BUILTIN_RARE.binary_search_by(|r| r.key.cmp(e.key)).is_ok());
         if let Some(e) = both {
             let f = d.get(e.key).unwrap();
-            let rare = &BUILTIN_RARE[BUILTIN_RARE
-                .binary_search_by(|r| r.key.cmp(e.key))
-                .unwrap()];
+            let rare = &BUILTIN_RARE[BUILTIN_RARE.binary_search_by(|r| r.key.cmp(e.key)).unwrap()];
             assert_eq!(f.data, rare.data);
         }
     }

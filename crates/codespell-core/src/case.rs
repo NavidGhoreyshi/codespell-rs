@@ -29,6 +29,7 @@ fn lookup(table: &[(char, &'static str)], c: char) -> Option<&'static str> {
 }
 
 /// Python's `str.upper()`.
+#[must_use]
 pub fn upper(s: &str) -> String {
     if s.is_ascii() {
         return s.to_ascii_uppercase();
@@ -44,6 +45,7 @@ pub fn upper(s: &str) -> String {
 }
 
 /// Python's `str.lower()`.
+#[must_use]
 pub fn lower(s: &str) -> String {
     if s.is_ascii() {
         return s.to_ascii_lowercase();
@@ -58,14 +60,15 @@ pub fn lower(s: &str) -> String {
     out
 }
 
-/// Titlecase of a single character, as CPython's `str.capitalize()` applies it.
+/// Titlecase of a single character, as `CPython`'s `str.capitalize()` applies it.
 fn titlecase(c: char) -> String {
     if let Some(mapped) = lookup(TITLECASE, c) {
         return mapped.to_string();
     }
     // Fall back to Unicode's rule: uppercase, then lowercase everything after
     // the first character of the expansion (so "ß" -> "Ss", "ﬃ" -> "Ffi").
-    let up = lookup(UPPER_OVERRIDE, c).map_or_else(|| c.to_uppercase().collect::<String>(), str::to_string);
+    let up = lookup(UPPER_OVERRIDE, c)
+        .map_or_else(|| c.to_uppercase().collect::<String>(), str::to_string);
     let mut chars = up.chars();
     match chars.next() {
         None => String::new(),
@@ -84,6 +87,7 @@ fn titlecase(c: char) -> String {
 }
 
 /// Python's `str.capitalize()`.
+#[must_use]
 pub fn capitalize(s: &str) -> String {
     let mut chars = s.chars();
     let Some(first) = chars.next() else {
@@ -108,6 +112,7 @@ pub fn capitalize(s: &str) -> String {
 }
 
 /// `_text_util.fix_case`: re-case a correction so it matches the misspelling.
+#[must_use]
 pub fn fix_case(word: &str, fixword: &str) -> String {
     if word == capitalize(word) {
         return fixword

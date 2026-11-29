@@ -6,6 +6,7 @@
 //! the runtime loader, via `#[path]`-including `src/dict_parse.rs`.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 #[path = "src/dict_parse.rs"]
@@ -70,19 +71,21 @@ fn emit_table(ident: &str, path: &Path, limit: usize) -> String {
         }
     }
     let mut out = String::new();
-    out.push_str(&format!(
-        "/// {} ({} entries)\npub static {ident}: &[crate::dict::Entry] = &[\n",
+    let _ = writeln!(
+        out,
+        "/// `{}` ({} entries)\npub static {ident}: &[crate::dict::Entry] = &[",
         path.file_name().unwrap().to_string_lossy(),
         map.len()
-    ));
+    );
     for e in map.values() {
-        out.push_str(&format!(
-            "    crate::dict::Entry {{ key: {}, data: {}, fix: {}, reason: {} }},\n",
+        let _ = writeln!(
+            out,
+            "    crate::dict::Entry {{ key: {}, data: {}, fix: {}, reason: {} }},",
             dict_parse::rust_str(&e.key),
             dict_parse::rust_str(&e.data),
             e.fix,
             dict_parse::rust_str(&e.reason),
-        ));
+        );
     }
     out.push_str("];\n\n");
     out
