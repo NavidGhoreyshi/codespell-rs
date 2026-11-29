@@ -1,0 +1,3 @@
+codespell 2.4.3 has no such flag, so this expectation is derived from the
+oracle-run case write-basic (same command without the flag) with only the exit
+code changed from 0 to 65." See docs/DIVERGENCES.md D5.

@@ -221,6 +221,15 @@ fn e2e_cases_match_the_oracle() {
             eprintln!("skip {}: {}", case.name, reason.trim());
             continue;
         }
+        // `no-oracle`: the oracle cannot run this (port extension). The
+        // expectations are hand-written, so the case still runs here.
+        if let Ok(why) = std::fs::read_to_string(case.dir.join("no-oracle")) {
+            eprintln!(
+                "note {}: hand-written expectation ({})",
+                case.name,
+                why.lines().next().unwrap_or("").trim()
+            );
+        }
         let wanted = if case.dir.join("known-divergence").exists() {
             CaseExpectation::Recorded
         } else {
