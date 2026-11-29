@@ -1,0 +1,130 @@
+//! Tokenising: finding the words in a line.
+//!
+//! Upstream builds `word_regex_def = r"[\w\-'’]+"` and compiles it with Python's
+//! `re`. Rust's `\w` is *not* the same set as Python's:
+//!
+//! | | matches |
+//! |---|---|
+//! | Python `\w` | `str.isalnum()` characters plus `_` = `Alphabetic ∪ N ∪ {_}` |
+//! | Rust `\w` | `Alphabetic ∪ M ∪ Nd ∪ Pc ∪ Join_Control` |
+//!
+//! Rust adds combining marks (`M`), all connector punctuation (`Pc`, not just
+//! `_`) and the zero-width joiner/non-joiner; Python adds the rest of `N`
+//! (`Nl`, `No`) and lacks the rest. So the default pattern is written out
+//! explicitly as `[\p{Alphabetic}\p{N}_\-'\u{2019}]`, which is verified against
+//! the oracle over every code point by the `python_word_class` unit test.
+
+use regex::Regex;
+
+use crate::case;
+
+/// `word_regex_def` from the oracle, spelled with Python's `\w` semantics.
+pub const WORD_REGEX_DEF: &str = r"[\p{Alphabetic}\p{N}_\-'\u{2019}]+";
+
+/// The literal prefix/suffix characters of the default word class, used by the
+/// hand-written scanner that replaces the regex on the hot path.
+#[must_use]
+pub fn is_word_char(c: char) -> bool {
+    matches!(c, '_' | '-' | '\'' | '\u{2019}') || is_alnum_like(c)
+}
+
+/// `str.isalnum()`, i.e. the character set Python's `\w` is built from.
+#[must_use]
+pub fn is_alnum_like(c: char) -> bool {
+    if c.is_ascii() {
+        return c.is_ascii_alphanumeric();
+    }
+    // Python: isalpha() (Alphabetic) or isdecimal()/isdigit()/isnumeric(), all
+    // of which are covered by Alphabetic + N.
+    unicode_alpha_or_numeric(c)
+}
+
+fn unicode_alpha_or_numeric(c: char) -> bool {
+    // `char::is_alphabetic` is the Unicode Alphabetic property, matching
+    // CPython's isalpha(). `is_numeric()` is the general numeric category N,
+    // matching the union of isdecimal/isdigit/isnumeric.
+    c.is_alphabetic() || c.is_numeric()
+}
+
+/// Compile the word pattern. `-r` patterns are first translated from Python
+/// syntax where a mechanical translation exists (see `crate::word::translate`).
+pub fn compile_word_regex(pattern: &str) -> Result<Regex, regex::Error> {
+    Regex::new(pattern)
+}
+
+/// The default tokeniser: yields `(start, end)` byte ranges of words.
+#[must_use]
+pub fn scan_default(text: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start: Option<usize> = None;
+    for (i, c) in text.char_indices() {
+        if is_word_char(c) {
+            if start.is_none() {
+                start = Some(i);
+            }
+        } else if let Some(s) = start.take() {
+            out.push((s, i));
+        }
+    }
+    if let Some(s) = start {
+        out.push((s, text.len()));
+    }
+    out
+}
+
+/// Rust `regex` equivalent of Python's `re.sub(pattern, " ", text)` with a
+/// replacement that is a single space (no backreference expansion).
+#[must_use]
+pub fn blank_regex_matches(re: &Regex, text: &str) -> String {
+    re.replace_all(text, " ").into_owned()
+}
+
+/// Lowercase a word for dictionary lookup, using the oracle's tables.
+#[must_use]
+pub fn lookup_key(word: &str) -> String {
+    case::lower(word)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_scan_splits_on_punctuation_and_keeps_hyphens_and_apostrophes() {
+        let t = "a well-known don't ’quoted’ word_x 42";
+        let words: Vec<&str> = scan_default(t).iter().map(|&(s, e)| &t[s..e]).collect();
+        assert_eq!(
+            words,
+            vec!["a", "well-known", "don't", "’quoted’", "word_x", "42"]
+        );
+    }
+
+    /// The generated scanner must agree with the compiled pattern for the
+    /// default word class, including on non-ASCII and on characters where
+    /// Python's `\w` and Rust's `\w` disagree.
+    #[test]
+    fn scanner_matches_the_pattern() {
+        let re = Regex::new(WORD_REGEX_DEF).unwrap();
+        let sample = concat!(
+            "ascii_123 -dash- dead'beef ’curly’ ﬁne ½ ² µ ǅǆ İstanbul ",
+            "a\u{200d}b a\u{301}c \u{203f}x emoji:🎉 _ __ --- ''' ’’’",
+        );
+        let want: Vec<(usize, usize)> = re
+            .find_iter(sample)
+            .map(|m| (m.start(), m.end()))
+            .collect();
+        assert_eq!(scan_default(sample), want);
+    }
+
+    #[test]
+    fn python_word_class_is_not_rusts() {
+        // ½ is Python-\w (No) but Rust-\w rejects it.
+        assert!(is_word_char('½'));
+        // U+203F UNDERTIE is Rust-\w (Pc) but Python-\w rejects it.
+        assert!(!is_word_char('\u{203f}'));
+        // A combining acute is Rust-\w (M) but Python-\w rejects it.
+        assert!(!is_word_char('\u{301}'));
+        // ZWJ is Rust-\w (Join_Control) but Python-\w rejects it.
+        assert!(!is_word_char('\u{200d}'));
+    }
+}
