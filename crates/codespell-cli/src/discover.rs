@@ -32,6 +32,9 @@ pub fn translate(pattern: &str) -> Result<regex::Regex, regex::Error> {
     regex::Regex::new(&format!("\\A(?s:{body})\\z"))
 }
 
+// Single-letter names copied from CPython's `fnmatch.translate` so the two can
+// be compared line by line; renaming them would make the port harder to audit.
+#[allow(clippy::many_single_char_names, clippy::too_many_lines)]
 fn translate_body(pat: &str) -> String {
     #[derive(PartialEq)]
     enum Item {
@@ -71,15 +74,10 @@ fn translate_body(pat: &str) -> String {
                     if stuff.contains('-') {
                         let mut chunks: Vec<String> = Vec::new();
                         let mut k = if p[i] == '!' { i + 2 } else { i + 1 };
-                        loop {
-                            match find_char(&p, '-', k, j) {
-                                Some(found) => {
-                                    chunks.push(slice(&p, i, found));
-                                    i = found + 1;
-                                    k = found + 3;
-                                }
-                                None => break,
-                            }
+                        while let Some(found) = find_char(&p, '-', k, j) {
+                            chunks.push(slice(&p, i, found));
+                            i = found + 1;
+                            k = found + 3;
                         }
                         let chunk = slice(&p, i, j);
                         if chunk.is_empty() {

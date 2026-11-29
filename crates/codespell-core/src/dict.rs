@@ -139,6 +139,10 @@ impl Dict {
 
     /// Load a `-D` dictionary file. Returns the I/O or parse error as text; the
     /// oracle lets these escape as a Python traceback, which the CLI reports.
+    ///
+    /// # Errors
+    /// The file cannot be read, is not valid UTF-8, or a line does not contain
+    /// exactly one `->`.
     pub fn load_file(&mut self, path: &Path) -> Result<(), String> {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let text = String::from_utf8(bytes)

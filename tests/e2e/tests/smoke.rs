@@ -376,7 +376,7 @@ fn e2e_cases_match_the_oracle() {
         failures.len(),
         ran,
         failures.join("\n\n")
-    )
+    );
 }
 
 enum CaseExpectation {

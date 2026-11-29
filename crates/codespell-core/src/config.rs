@@ -11,8 +11,6 @@
 
 use std::path::Path;
 
-use rustc_hash::FxHashMap;
-
 /// Why a config file could not be used. The message is already in
 /// `configparser.Error.message` form so the CLI can print it verbatim.
 #[derive(Debug)]
@@ -38,6 +36,20 @@ impl Section {
             slot.1 = value;
         } else {
             self.entries.push((key, value));
+        }
+    }
+
+    /// `key in section`, used for configparser's duplicate-option error.
+    #[must_use]
+    pub fn contains(&self, key: &str) -> bool {
+        self.entries.iter().any(|(k, _)| k == key)
+    }
+
+    /// Append an indented continuation line to an existing value.
+    pub fn push_continuation(&mut self, key: &str, line: &str) {
+        if let Some(slot) = self.entries.iter_mut().find(|(k, _)| k == key) {
+            slot.1.push('\n');
+            slot.1.push_str(line);
         }
     }
 
@@ -85,11 +97,12 @@ pub fn read_ini(path: &Path) -> Result<Option<Section>, ConfigError> {
 /// Same as [`read_ini`]: a message in `configparser.Error.message` form.
 pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, ConfigError> {
     let source = source.to_string();
-    let mut section: Option<Section> = None;
     let mut cur_section_name: Option<String> = None;
     let mut cur_opt: Option<String> = None;
     let mut indent_level: usize = usize::MAX;
-    let mut values: FxHashMap<String, String> = FxHashMap::default();
+    // configparser keeps options in insertion order, and that order is
+    // observable: it decides the order append options are applied in.
+    let mut values = Section::default();
 
     for (lineno, raw_line) in text.split_inclusive('\n').enumerate() {
         let lineno = lineno + 1;
@@ -103,13 +116,12 @@ pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, Config
             continue;
         }
         let first_nonspace = line.len() - line.trim_start().len();
-        if cur_section_name.is_some() && cur_opt.is_some() && first_nonspace > indent_level {
+        if cur_section_name.is_some() && first_nonspace > indent_level {
             // Continuation line of a multi-line value.
-            let key = cur_opt.clone().unwrap();
-            let full = values.entry(key.clone()).or_default();
-            full.push('\n');
-            full.push_str(value);
-            continue;
+            if let Some(key) = cur_opt.clone() {
+                values.push_continuation(&key, value);
+                continue;
+            }
         }
         indent_level = first_nonspace;
         if let Some(name) = parse_section_header(value) {
@@ -120,9 +132,6 @@ pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, Config
                         py_repr(&name)
                     )));
                 }
-            }
-            if name == "codespell" && section.is_none() {
-                section = Some(Section::default());
             }
             cur_section_name = Some(name);
             cur_opt = None;
@@ -140,7 +149,7 @@ pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, Config
         match parse_option(value) {
             Some((opt, val)) => {
                 let opt = opt.to_lowercase();
-                if values.contains_key(&opt) {
+                if values.contains(&opt) {
                     return Err(ConfigError(format!(
                         "While reading from {} [line 0]: option {} in section {} already exists",
                         py_repr(&source),
@@ -148,7 +157,7 @@ pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, Config
                         py_repr(&cur_section_name.clone().unwrap_or_default())
                     )));
                 }
-                values.insert(opt.clone(), val);
+                values.set(opt.clone(), val);
                 cur_opt = Some(opt);
             }
             None => {
@@ -161,13 +170,8 @@ pub fn parse_ini_str(text: &str, source: &str) -> Result<Option<Section>, Config
         }
     }
 
-    if let (Some(sec), Some(name)) = (section.as_mut(), cur_section_name) {
-        if name == "codespell" {
-            for (k, v) in values {
-                sec.set(k, v);
-            }
-            return Ok(Some(sec.clone()));
-        }
+    if cur_section_name.as_deref() == Some("codespell") {
+        return Ok(Some(values));
     }
     Ok(None)
 }
@@ -205,8 +209,8 @@ pub fn py_repr(s: &str) -> String {
 }
 
 fn parse_section_header(line: &str) -> Option<String> {
-    if line.starts_with('[') && line.ends_with(']') && line.len() >= 2 {
-        Some(line[1..line.len() - 1].to_string())
+    if line.len() >= 2 && line.starts_with('[') && line.ends_with(']') {
+        line.get(1..line.len() - 1).map(str::to_string)
     } else {
         None
     }

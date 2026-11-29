@@ -1,4 +1,4 @@
-//! Tokenising: finding the words in a line.
+//! Tokenising: finding the words in a line, and compiling user patterns.
 //!
 //! Upstream builds `word_regex_def = r"[\w\-'’]+"` and compiles it with Python's
 //! `re`. Rust's `\w` is *not* the same set as Python's:
@@ -12,7 +12,8 @@
 //! `_`) and the zero-width joiner/non-joiner; Python adds the rest of `N`
 //! (`Nl`, `No`) and lacks the rest. So the default pattern is written out
 //! explicitly as `[\p{Alphabetic}\p{N}_\-'\u{2019}]`, which is verified against
-//! the oracle over every code point by the `python_word_class` unit test.
+//! the oracle over every code point by the `scanner_matches_the_pattern` unit
+//! test and re-checked on arbitrary input by the tokeniser fuzz target.
 
 use regex::Regex;
 
@@ -46,15 +47,6 @@ fn unicode_alpha_or_numeric(c: char) -> bool {
     c.is_alphabetic() || c.is_numeric()
 }
 
-/// Compile the word pattern. `-r` patterns are first translated from Python
-/// syntax where a mechanical translation exists (see [`compile_word_regex`]).
-///
-/// # Errors
-/// The pattern is not a valid regular expression for the `regex` crate.
-pub fn compile_word_regex(pattern: &str) -> Result<Regex, regex::Error> {
-    Regex::new(pattern)
-}
-
 /// The default tokeniser: yields `(start, end)` byte ranges of words.
 #[must_use]
 pub fn scan_default(text: &str) -> Vec<(usize, usize)> {
@@ -75,59 +67,10 @@ pub fn scan_default(text: &str) -> Vec<(usize, usize)> {
     out
 }
 
-/// Rust `regex` equivalent of Python's `re.sub(pattern, " ", text)` with a
-/// replacement that is a single space (no backreference expansion).
-#[must_use]
-pub fn blank_regex_matches(re: &Regex, text: &str) -> String {
-    re.replace_all(text, " ").into_owned()
-}
-
 /// Lowercase a word for dictionary lookup, using the oracle's tables.
 #[must_use]
 pub fn lookup_key(word: &str) -> String {
     case::lower(word)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_scan_splits_on_punctuation_and_keeps_hyphens_and_apostrophes() {
-        let t = "a well-known don't ’quoted’ word_x 42";
-        let words: Vec<&str> = scan_default(t).iter().map(|&(s, e)| &t[s..e]).collect();
-        assert_eq!(
-            words,
-            vec!["a", "well-known", "don't", "’quoted’", "word_x", "42"]
-        );
-    }
-
-    /// The generated scanner must agree with the compiled pattern for the
-    /// default word class, including on non-ASCII and on characters where
-    /// Python's `\w` and Rust's `\w` disagree.
-    #[test]
-    fn scanner_matches_the_pattern() {
-        let re = Regex::new(WORD_REGEX_DEF).unwrap();
-        let sample = concat!(
-            "ascii_123 -dash- dead'beef ’curly’ ﬁne ½ ² µ ǅǆ İstanbul ",
-            "a\u{200d}b a\u{301}c \u{203f}x emoji:🎉 _ __ --- ''' ’’’",
-        );
-        let want: Vec<(usize, usize)> =
-            re.find_iter(sample).map(|m| (m.start(), m.end())).collect();
-        assert_eq!(scan_default(sample), want);
-    }
-
-    #[test]
-    fn python_word_class_is_not_rusts() {
-        // ½ is Python-\w (No) but Rust-\w rejects it.
-        assert!(is_word_char('½'));
-        // U+203F UNDERTIE is Rust-\w (Pc) but Python-\w rejects it.
-        assert!(!is_word_char('\u{203f}'));
-        // A combining acute is Rust-\w (M) but Python-\w rejects it.
-        assert!(!is_word_char('\u{301}'));
-        // ZWJ is Rust-\w (Join_Control) but Python-\w rejects it.
-        assert!(!is_word_char('\u{200d}'));
-    }
 }
 
 /// A compiled user pattern: the linear-time `regex` engine when the pattern
@@ -160,7 +103,7 @@ impl Pattern {
     pub fn find_all(&self, text: &str) -> Vec<(usize, usize)> {
         match self {
             Pattern::Fast(r) => r.find_iter(text).map(|m| (m.start(), m.end())).collect(),
-            // A backtracking limit error ends the scan rather than panicking.
+            // A backtracking-limit error ends the scan rather than panicking.
             Pattern::Fancy(r) => r
                 .find_iter(text)
                 .map_while(Result::ok)
@@ -209,5 +152,66 @@ impl Pattern {
     #[must_use]
     pub fn is_fancy(&self) -> bool {
         matches!(self, Pattern::Fancy(_))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_scan_splits_on_punctuation_and_keeps_hyphens_and_apostrophes() {
+        let t = "a well-known don't ’quoted’ word_x 42";
+        let words: Vec<&str> = scan_default(t).iter().map(|&(s, e)| &t[s..e]).collect();
+        assert_eq!(
+            words,
+            vec!["a", "well-known", "don't", "’quoted’", "word_x", "42"]
+        );
+    }
+
+    /// The generated scanner must agree with the compiled pattern for the
+    /// default word class, including on non-ASCII and on characters where
+    /// Python's `\w` and Rust's `\w` disagree.
+    #[test]
+    fn scanner_matches_the_pattern() {
+        let re = Regex::new(WORD_REGEX_DEF).unwrap();
+        let sample = concat!(
+            "ascii_123 -dash- dead'beef ’curly’ ﬁne ½ ² µ ǅǆ İstanbul ",
+            "a\u{200d}b a\u{301}c \u{203f}x emoji:🎉 _ __ --- ''' ’’’",
+        );
+        let want: Vec<(usize, usize)> =
+            re.find_iter(sample).map(|m| (m.start(), m.end())).collect();
+        assert_eq!(scan_default(sample), want);
+    }
+
+    #[test]
+    fn python_word_class_is_not_rusts() {
+        // ½ is Python-\w (No) but Rust-\w rejects it.
+        assert!(is_word_char('½'));
+        // U+203F UNDERTIE is Rust-\w (Pc) but Python-\w rejects it.
+        assert!(!is_word_char('\u{203f}'));
+        // A combining acute is Rust-\w (M) but Python-\w rejects it.
+        assert!(!is_word_char('\u{301}'));
+        // ZWJ is Rust-\w (Join_Control) but Python-\w rejects it.
+        assert!(!is_word_char('\u{200d}'));
+    }
+
+    #[test]
+    fn plain_patterns_use_the_linear_engine() {
+        let p = Pattern::new("[a-z]+").unwrap();
+        assert!(!p.is_fancy());
+        assert_eq!(p.find_all("ab cd"), vec![(0, 2), (3, 5)]);
+    }
+
+    #[test]
+    fn lookarounds_fall_back_to_the_backtracking_engine() {
+        let p = Pattern::new("(?<=X)teh").unwrap();
+        assert!(p.is_fancy());
+        assert_eq!(p.find_all("Xteh teh"), vec![(1, 4)]);
+    }
+
+    #[test]
+    fn patterns_neither_engine_accepts_are_errors() {
+        assert!(Pattern::new("[").is_err());
     }
 }

@@ -5,6 +5,8 @@
 //! The layout is COLUMNS-sensitive exactly like the original, so this is
 //! compared against the oracle at several widths in the E2E suite.
 
+use std::fmt::Write as _;
+
 use crate::args::{format_usage, text_width, Kind, OptSpec, HELP_SPEC, OPTIONS};
 
 pub const HELP_INDENT: usize = 2;
@@ -172,12 +174,13 @@ pub fn render(prog: &str) -> String {
     {
         let header = "files";
         let help = "files or directories to check";
-        out.push_str(&format!(
-            "{}{}{}\n",
+        let _ = writeln!(
+            out,
+            "{}{}{}",
             " ".repeat(HELP_INDENT),
             pad(header, action_width + 2),
             help
-        ));
+        );
     }
     out.push('\n');
     out.push_str("options:\n");
@@ -186,23 +189,23 @@ pub fn render(prog: &str) -> String {
         let header = invocation(spec);
         let help = help_for(spec);
         if header.chars().count() <= action_width {
-            out.push_str(&format!(
-                "{}{}{}",
+            let _ = write!(
+                out,
+                "{}{}",
                 " ".repeat(HELP_INDENT),
-                pad(&header, action_width + 2),
-                ""
-            ));
+                pad(&header, action_width + 2)
+            );
             let lines = split_lines(&help, help_width);
             out.push_str(&lines[0]);
             out.push('\n');
             for line in &lines[1..] {
-                out.push_str(&format!("{}{line}\n", " ".repeat(help_position)));
+                let _ = writeln!(out, "{}{line}", " ".repeat(help_position));
             }
         } else {
-            out.push_str(&format!("{}{}\n", " ".repeat(HELP_INDENT), header));
+            let _ = writeln!(out, "{}{}", " ".repeat(HELP_INDENT), header);
             let lines = split_lines(&help, help_width);
             for line in lines {
-                out.push_str(&format!("{}{line}\n", " ".repeat(help_position)));
+                let _ = writeln!(out, "{}{line}", " ".repeat(help_position));
             }
         }
     }

@@ -230,25 +230,24 @@ impl<'d> Engine<'d> {
     ) {
         let (buf, ranges) = self.tokenize(filename);
         for (s, e) in ranges {
-            let word = &buf[s..e];
-            if self.ignore_cased.contains(word) {
+            let token = &buf[s..e];
+            if self.ignore_cased.contains(token) {
                 continue;
             }
-            let lword = lower(word);
-            let Some(found) = self.dict.get(&lword) else {
+            let lookup = lower(token);
+            let Some(found) = self.dict.get(&lookup) else {
                 continue;
             };
-            let fixword = case::fix_case(word, found.data);
+            let fixword = case::fix_case(token, found.data);
             if self.opts.summary && found.fix {
-                *summary.entry(lword.to_string()).or_insert(0) += 1;
+                *summary.entry(lookup.to_string()).or_insert(0) += 1;
             }
-            let creason = match reason_text(found, self.opts.quiet_level, self.colors) {
-                Some(r) => r,
-                None => continue,
+            let Some(reason_suffix) = reason_text(found, self.opts.quiet_level, self.colors) else {
+                continue;
             };
             out.bad_count += 1;
-            let (cf, _, cw, cr) = self.colorize(filename, 0, word, &fixword);
-            let _ = writeln!(out.stdout, "{cf}: {cw} ==> {cr}{creason}");
+            let (cf, _, cw, cr) = self.colorize(filename, 0, token, &fixword);
+            let _ = writeln!(out.stdout, "{cf}: {cw} ==> {cr}{reason_suffix}");
         }
     }
 
@@ -363,48 +362,48 @@ impl<'d> Engine<'d> {
                 }
             }
 
-            for (k, &(ms, me)) in ranges.iter().enumerate() {
+            for (k, &(tok_start, tok_end)) in ranges.iter().enumerate() {
                 if drop[k] {
                     continue;
                 }
-                let word = &tokenbuf[ms..me];
-                if word.is_empty() || self.ignore_cased.contains(word) {
+                let token = &tokenbuf[tok_start..tok_end];
+                if token.is_empty() || self.ignore_cased.contains(token) {
                     continue;
                 }
-                let lword = lower(word);
-                let Some(found) = self.dict.get(&lword) else {
+                let lookup = lower(token);
+                let Some(found) = self.dict.get(&lookup) else {
                     continue;
                 };
-                if extra_words.iter().any(|w| w == lword.as_ref()) {
+                if extra_words.iter().any(|w| w == lookup.as_ref()) {
                     continue;
                 }
 
                 // A 'misspelling' that is really a string escape: `\name` is not
                 // a typo of `name`, unless stripping the escape letter still
                 // yields a known misspelling.
-                if ms > 0 {
+                if tok_start > 0 {
                     let before = line
-                        .get(..ms.min(line.len()))
+                        .get(..tok_start.min(line.len()))
                         .and_then(|s| s.chars().next_back());
                     if before == Some('\\')
                         && matches!(
-                            word.as_bytes().first(),
+                            token.as_bytes().first(),
                             Some(b'a' | b'b' | b'f' | b'n' | b'r' | b't' | b'v')
                         )
-                        && !self.dict.contains(&lword[1..])
+                        && !self.dict.contains(&lookup[1..])
                     {
                         continue;
                     }
                 }
-                if self.opts.ignore_sic && ignore::sic_at(line, me) {
+                if self.opts.ignore_sic && ignore::sic_at(line, tok_end) {
                     continue;
                 }
 
                 let mut context_shown = false;
                 let mut fix = found.fix;
-                let mut fixword = case::fix_case(word, found.data);
+                let mut fixword = case::fix_case(token, found.data);
 
-                if self.opts.interactive > 0 && !asked_for.iter().any(|w| w == &*lword) {
+                if self.opts.interactive > 0 && !asked_for.iter().any(|w| w == &*lookup) {
                     if let Some(ctx) = self.opts.context {
                         context_shown = true;
                         print_context(lines, i, ctx, stdout);
@@ -416,8 +415,8 @@ impl<'d> Engine<'d> {
                             overlay.get(&line_index).map_or(current, String::as_str);
                         let (nf, nw) = ask_for_word_fix(
                             prompt_line,
-                            (ms, me),
-                            word,
+                            (tok_start, tok_end),
+                            token,
                             found,
                             self.opts.interactive,
                             &self.colors,
@@ -429,13 +428,13 @@ impl<'d> Engine<'d> {
                         fix = nf;
                         fixword = nw;
                     }
-                    asked_for.push(lword.to_string());
+                    asked_for.push(lookup.to_string());
                 }
 
                 if self.opts.summary && fix {
-                    *summary.entry(lword.to_string()).or_insert(0) += 1;
+                    *summary.entry(lookup.to_string()).or_insert(0) += 1;
                 }
-                if fixed_words.iter().any(|w| w == word) {
+                if fixed_words.iter().any(|w| w == token) {
                     continue;
                 }
                 if self.opts.write_changes && fix {
@@ -443,20 +442,20 @@ impl<'d> Engine<'d> {
                     // it currently stands, so later fixes see earlier ones.
                     let updated = {
                         let base = overlay.get(&line_index).map_or(current, String::as_str);
-                        sub_word_bounded(base, word, &fixword)
+                        sub_word_bounded(base, token, &fixword)
                     };
                     overlay.insert(line_index, updated);
-                    fixed_words.push(word.to_string());
-                    changes_made.push((line_number + 1, word.to_string(), fixword));
+                    fixed_words.push(token.to_string());
+                    changes_made.push((line_number + 1, token.to_string(), fixword));
                     continue;
                 }
                 if self.opts.interactive & 2 != 0 && !fix && found.reason.is_empty() {
                     continue;
                 }
 
-                let creason = match reason_text(found, self.opts.quiet_level, self.colors) {
-                    Some(r) => r,
-                    None => continue,
+                let Some(reason_suffix) = reason_text(found, self.opts.quiet_level, self.colors)
+                else {
+                    continue;
                 };
                 bad_count += 1;
                 if !context_shown {
@@ -464,15 +463,15 @@ impl<'d> Engine<'d> {
                         print_context(lines, i, ctx, stdout);
                     }
                 }
-                let (cf, cl, cw, cr) = self.colorize(filename, line_number + 1, word, &fixword);
+                let (cf, cl, cw, cr) = self.colorize(filename, line_number + 1, token, &fixword);
                 if filename != "-" {
-                    let _ = writeln!(stdout, "{cf}:{cl}: {cw} ==> {cr}{creason}");
+                    let _ = writeln!(stdout, "{cf}:{cl}: {cw} ==> {cr}{reason_suffix}");
                 } else if self.opts.stdin_single_line {
-                    let _ = writeln!(stdout, "{cl}: {cw} ==> {cr}{creason}");
+                    let _ = writeln!(stdout, "{cl}: {cw} ==> {cr}{reason_suffix}");
                 } else {
                     let _ = writeln!(
                         stdout,
-                        "{cl}: {}\n\t{cw} ==> {cr}{creason}",
+                        "{cl}: {}\n\t{cw} ==> {cr}{reason_suffix}",
                         text::strip(line)
                     );
                 }
@@ -501,7 +500,7 @@ fn reason_text(found: Found<'_>, quiet: u32, colors: Colors) -> Option<String> {
     }
 }
 
-/// Lowercase for lookup, borrowing when the word is already lowercase.
+/// Lowercase for lookup, borrowing when the token is already lowercase.
 fn lower(s: &str) -> Cow<'_, str> {
     if s.is_ascii() {
         if s.bytes().any(|b| b.is_ascii_uppercase()) {
@@ -569,14 +568,14 @@ fn boundary_at(line: &str, pos: usize) -> bool {
 
 /// `re.sub(rf"\b{word}\b", fixword, line)` for a `word` with no regex
 /// metacharacters (guaranteed: `-w` and `-r` are mutually exclusive and the
-/// default tokeniser only emits word characters, `-` and `'`).
-fn sub_word_bounded(line: &str, word: &str, fixword: &str) -> String {
+/// default tokeniser only emits token characters, `-` and `'`).
+fn sub_word_bounded(line: &str, token: &str, fixword: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut start = 0;
     let mut from = 0;
-    while let Some(rel) = line[from..].find(word) {
+    while let Some(rel) = line[from..].find(token) {
         let p = from + rel;
-        let q = p + word.len();
+        let q = p + token.len();
         if boundary_at(line, p) && boundary_at(line, q) {
             out.push_str(&line[start..p]);
             out.push_str(fixword);

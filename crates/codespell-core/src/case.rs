@@ -151,9 +151,10 @@ mod tests {
     fn mixed_case_is_left_alone() {
         // "tEh" is neither capitalized nor upper, so the fix is returned raw.
         assert_eq!(fix_case("tEh", "the"), "the");
-        // A leading non-letter means capitalize() leaves the word unchanged, and
-        // so does upper(), so neither branch fires.
-        assert_eq!(fix_case("'tis", "it is"), "it is");
+        // A leading apostrophe leaves capitalize() unchanged, so the *titlecase*
+        // branch does fire: every comma-separated alternative gets capitalized.
+        // Verified against the oracle with `-D` (a dictionary entry for 'tis).
+        assert_eq!(fix_case("'tis", "it is"), "It is");
     }
 
     #[test]

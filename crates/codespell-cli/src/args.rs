@@ -10,8 +10,7 @@ use std::io::IsTerminal;
 
 use crate::help;
 
-/// Exit code argparse uses for every parse failure.
-pub const EXIT_ARGPARSE: i32 = 2;
+// argparse exits 2 for every parse failure, which main.rs hardcodes.
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -257,6 +256,10 @@ pub static OPTIONS: &[OptSpec] = &[
 ];
 
 /// Parsed options. Field default values mirror argparse's.
+///
+/// One field per flag, deliberately: it is a transcription of the oracle's
+/// argparse namespace, so `args.rs` can be diffed against `_codespell.py`.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct Args {
     pub colors: bool,
@@ -407,6 +410,10 @@ impl std::fmt::Display for ParseError {
 }
 
 /// What the caller should do instead of continuing.
+///
+/// `Ok` is boxed because `Args` is large and the help/version variants are not;
+/// this is a once-per-process value, not a hot path.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Parsed {
     Ok(Args),
@@ -419,11 +426,11 @@ pub enum Parsed {
 /// Parse `argv` (without the program name) plus the display name.
 pub fn parse(prog: &str, argv: &[String], version_text: &str) -> Result<Parsed, ParseError> {
     let expanded = expand_at_files(argv)?;
-    let mut args = Args::defaults();
-    parse_into(prog, &expanded, &mut args, version_text, true)
+    let mut ns = Args::defaults();
+    parse_into(prog, &expanded, &mut ns, version_text, true)
 }
 
-/// Re-parse with an existing namespace (`parse_args(args, namespace=options)`).
+/// Re-parse with an existing namespace (`parse_args(ns, namespace=options)`).
 pub fn parse_over(
     prog: &str,
     argv: &[String],
@@ -431,14 +438,17 @@ pub fn parse_over(
     version_text: &str,
 ) -> Result<Parsed, ParseError> {
     let expanded = expand_at_files(argv)?;
-    let mut args = base;
-    parse_into(prog, &expanded, &mut args, version_text, false)
+    let mut ns = base;
+    parse_into(prog, &expanded, &mut ns, version_text, false)
 }
 
+// A faithful transcription of argparse's scan loop: splitting it into smaller
+// functions would obscure the token-by-token correspondence with the original.
+#[allow(clippy::too_many_lines)]
 fn parse_into(
     prog: &str,
     argv: &[String],
-    args: &mut Args,
+    ns: &mut Args,
     version_text: &str,
     _fresh: bool,
 ) -> Result<Parsed, ParseError> {
@@ -448,7 +458,7 @@ fn parse_into(
     while i < argv.len() {
         let tok = &argv[i];
         if only_positional {
-            args.files.push(tok.clone());
+            ns.files.push(tok.clone());
             i += 1;
             continue;
         }
@@ -484,7 +494,7 @@ fn parse_into(
                         v
                     )));
                 }
-                consume_value(spec, v, args, version_text)?;
+                consume_value(spec, v, ns, version_text)?;
                 i += 1;
                 continue;
             }
@@ -496,14 +506,14 @@ fn parse_into(
                     return Ok(Parsed::Help(help::render(prog)));
                 }
                 if let Kind::Flag(v) = spec.kind {
-                    args.set_flag(spec.dest, v);
+                    ns.set_flag(spec.dest, v);
                 }
                 i += 1;
                 continue;
             }
             match argv.get(i + 1) {
                 Some(v) => {
-                    consume_value(spec, v.clone(), args, version_text)?;
+                    consume_value(spec, v.clone(), ns, version_text)?;
                     i += 2;
                 }
                 None => {
@@ -520,9 +530,7 @@ fn parse_into(
             let mut j = 0;
             while j < chars.len() {
                 let c = chars[j];
-                let spec = if let Some(s) = resolve_short(c) {
-                    s
-                } else {
+                let Some(spec) = resolve_short(c) else {
                     extras.push(tok.clone());
                     break;
                 };
@@ -534,7 +542,7 @@ fn parse_into(
                         return Ok(Parsed::Help(help::render(prog)));
                     }
                     if let Kind::Flag(v) = spec.kind {
-                        args.set_flag(spec.dest, v);
+                        ns.set_flag(spec.dest, v);
                     }
                     j += 1;
                     continue;
@@ -544,7 +552,7 @@ fn parse_into(
                 if rest.is_empty() {
                     match argv.get(i + 1) {
                         Some(v) => {
-                            consume_value(spec, v.clone(), args, version_text)?;
+                            consume_value(spec, v.clone(), ns, version_text)?;
                             i += 1;
                             j = chars.len();
                         }
@@ -556,18 +564,18 @@ fn parse_into(
                         }
                     }
                 } else {
-                    consume_value(spec, rest, args, version_text)?;
+                    consume_value(spec, rest, ns, version_text)?;
                     j = chars.len();
                 }
             }
             i += 1;
             continue;
         }
-        args.files.push(tok.clone());
+        ns.files.push(tok.clone());
         i += 1;
     }
     if extras.is_empty() {
-        Ok(Parsed::Ok(args.clone()))
+        Ok(Parsed::Ok(ns.clone()))
     } else {
         Err(ParseError(format!(
             "unrecognized arguments: {}",
@@ -579,16 +587,16 @@ fn parse_into(
 fn consume_value(
     spec: &OptSpec,
     value: String,
-    args: &mut Args,
+    ns: &mut Args,
     _version: &str,
 ) -> Result<(), ParseError> {
     match spec.kind {
         Kind::Append => {
-            args.append(spec.dest, value);
+            ns.append(spec.dest, value);
             Ok(())
         }
         Kind::Store => {
-            args.set_value(spec.dest, value);
+            ns.set_value(spec.dest, value);
             Ok(())
         }
         Kind::Int => match value.trim().parse::<i64>() {
@@ -607,7 +615,7 @@ fn consume_value(
                         )));
                     }
                 }
-                args.set_int(spec.dest, i32::try_from(n).unwrap_or(0));
+                ns.set_int(spec.dest, i32::try_from(n).unwrap_or(0));
                 Ok(())
             }
             Err(_) => Err(ParseError(format!(
@@ -852,18 +860,19 @@ pub fn format_usage(prog: &str, width: usize) -> String {
 fn get_lines(parts: &[String], indent: &str, prefix: Option<&str>, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line: Vec<String> = Vec::new();
-    let mut line_len = match prefix {
-        Some(p) => p.len() as i64 - 1,
-        None => indent.len() as i64 - 1,
-    };
+    // argparse starts the counter at `len(prefix) - 1` so the first part is
+    // measured together with the prefix; both lengths are non-zero here.
+    let mut line_len = prefix
+        .map_or_else(|| indent.len(), str::len)
+        .saturating_sub(1);
     for part in parts {
-        if line_len + 1 + part.chars().count() as i64 > width as i64 && !line.is_empty() {
+        if line_len + 1 + part.chars().count() > width && !line.is_empty() {
             lines.push(format!("{indent}{}", line.join(" ")));
             line.clear();
-            line_len = indent.len() as i64 - 1;
+            line_len = indent.len().saturating_sub(1);
         }
         line.push(part.clone());
-        line_len += 1 + part.chars().count() as i64;
+        line_len += 1 + part.chars().count();
     }
     if !line.is_empty() {
         lines.push(format!("{indent}{}", line.join(" ")));

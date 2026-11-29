@@ -279,11 +279,12 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
                 "ERROR: --context/-C cannot be used together with --context-before/-B or --context-after/-A",
             ));
         }
-        let both = c.max(0) as usize;
+        // Negative values are clamped to zero, like `max(0, ...)` upstream.
+        let both = usize::try_from(c.max(0)).unwrap_or(0);
         context = Some((both, both));
     } else if opts.before_context.is_some() || opts.after_context.is_some() {
-        let before = opts.before_context.unwrap_or(0).max(0) as usize;
-        let after = opts.after_context.unwrap_or(0).max(0) as usize;
+        let before = usize::try_from(opts.before_context.unwrap_or(0).max(0)).unwrap_or(0);
+        let after = usize::try_from(opts.after_context.unwrap_or(0).max(0)).unwrap_or(0);
         context = Some((before, after));
     }
 
@@ -462,9 +463,10 @@ fn check_one(
         let text = match engine::read_stdin_text(&mut stdin) {
             Ok(t) => t,
             Err(e) => {
-                let mut o = CheckOutcome::default();
-                o.stderr = format!("ERROR: {e}\n");
-                return o;
+                return CheckOutcome {
+                    stderr: format!("ERROR: {e}\n"),
+                    ..CheckOutcome::default()
+                };
             }
         };
         let mut o = engine.check_text_with(
@@ -518,7 +520,8 @@ fn check_one(
     if res.changed {
         if let Some(lines) = &res.lines {
             if let Err(e) = write_atomic(path, lines, encoding) {
-                res.stderr.push_str(&format!("ERROR: {e}\n"));
+                use std::fmt::Write as _;
+                let _ = writeln!(res.stderr, "ERROR: {e}");
             }
         }
     }
@@ -610,10 +613,11 @@ impl Interact for StdoutPrompter {
 
     fn read_line(&mut self) -> Option<String> {
         let mut s = String::new();
+        // EOF and a read error both mean "no answer", exactly like the oracle's
+        // `sys.stdin.readline()` returning "".
         match std::io::Stdin::read_line(&self.input, &mut s) {
-            Ok(0) => None,
+            Ok(0) | Err(_) => None,
             Ok(_) => Some(s.trim_end_matches('\n').trim_end_matches('\r').to_string()),
-            Err(_) => None,
         }
     }
 }
