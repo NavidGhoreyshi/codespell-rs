@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = ["crates/codespell-core", "crates/codespell-cli", "tests/e2e"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "GPL-2.0-only"
+repository = "https://github.com/example/codespell-rs"
+authors = ["codespell-rs contributors"]
+
+[workspace.dependencies]
+regex = "1.11"
+fancy-regex = "0.14"
+rayon = "1.10"
+rustc-hash = "2.0"
+toml = "0.8"
+chardetng = "0.1"
+encoding_rs = "0.8"
+assert_cmd = "2.0"
+snapbox = "0.6"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+# Required by the UB-mode gate: a "release" build that still traps integer
+# overflow and keeps debug assertions. See scripts/ub-gate.sh.
+overflow-checks = true
+debug-assertions = true

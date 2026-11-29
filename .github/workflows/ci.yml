@@ -1,0 +1,112 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast feedback on every platform: format, lints, unit tests, E2E suite.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Format
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (pedantic, deny warnings)
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings -W clippy::pedantic
+
+      - name: Unit tests
+        run: cargo test --workspace --exclude e2e
+
+      - name: Build binary
+        run: cargo build --release
+
+      # The oracle is Python, so snapshots are generated on Linux and replayed
+      # everywhere. The E2E cases themselves are platform-independent because
+      # they use relative paths and TERM=dumb.
+      - name: E2E smoke suite
+        shell: bash
+        run: |
+          export CODESPELL_BIN="$PWD/target/release/codespell-rs${{ matrix.os == 'windows-latest' && '.exe' || '' }}"
+          cargo test -p e2e
+
+  # The oracle must be regenerable: snapshots are never hand-written.
+  oracle-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the oracle
+        run: |
+          python3 -m venv .oracle-venv
+          ./.oracle-venv/bin/pip install -q "codespell==2.4.3" chardet
+      - name: Check snapshots are reproducible from the oracle
+        run: |
+          cargo build --release
+          python3 scripts/diff_oracle.py --all --emit
+          git diff --exit-code tests/e2e/cases
+      - name: Differential harness (zero diff)
+        run: python3 scripts/diff_oracle.py --all
+
+  # UB-mode hardening gate. Mirrors scripts/ub-gate.sh.
+  ub-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, llvm-tools-preview, rust-src
+      - uses: swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-audit,cargo-careful
+
+      - name: Gate
+        run: scripts/ub-gate.sh
+
+  # Real-world corpora. Slow, so it is a separate job.
+  corpora:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the oracle
+        run: |
+          python3 -m venv .oracle-venv
+          ./.oracle-venv/bin/pip install -q "codespell==2.4.3" chardet
+      - name: Fetch pinned corpora
+        run: scripts/fetch-corpora.sh
+      - name: Corpus parity
+        run: |
+          cargo build --release
+          scripts/corpus-diff.sh

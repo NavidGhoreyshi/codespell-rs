@@ -1,0 +1,14 @@
+# Build artefacts
+/target
+**/target
+bench-results/
+corpora/
+
+# Oracle checkout and virtualenv are machine-local fixture sources, not part of
+# the crate. scripts/sync-oracle.sh recreates them.
+/oracle-src
+/.oracle-venv
+
+# editor / OS noise
+*.swp
+.DS_Store

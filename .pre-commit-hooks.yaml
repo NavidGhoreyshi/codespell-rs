@@ -1,0 +1,17 @@
+# pre-commit hook definitions for codespell-rs.
+#
+# Drop-in replacement for codespell's hook: same ids and entry points, so a
+# repository can swap `repo:` and keep everything else.
+-   id: codespell-rs
+    name: codespell-rs
+    description: Check for common misspellings (Rust port of codespell)
+    entry: codespell-rs
+    language: rust
+    types: [text]
+
+-   id: codespell-rs-write
+    name: codespell-rs (fix)
+    description: Check for common misspellings and fix them in place
+    entry: codespell-rs --write-changes
+    language: rust
+    types: [text]
