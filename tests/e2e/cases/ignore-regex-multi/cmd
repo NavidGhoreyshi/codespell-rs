@@ -1,0 +1,1 @@
+--ignore-regex 'teh' --ignore-regex 'recieve' a.txt

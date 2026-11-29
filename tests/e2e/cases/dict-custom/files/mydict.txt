@@ -1,0 +1,4 @@
+foo->FOO
+bar->barbar, a reason here
+baz->bazz,
+qux->quux

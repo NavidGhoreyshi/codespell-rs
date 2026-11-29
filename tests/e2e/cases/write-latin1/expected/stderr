@@ -1,0 +1,4 @@
+WARNING: Cannot decode file using encoding "utf-8": a.txt
+WARNING: Trying next encoding "iso-8859-1"
+FIXED: a.txt
+  a.txt:1: teh ==> the

@@ -1,0 +1,10 @@
+usage: codespell [-h] [--version] [-d] [-c] [-w] [-D DICTIONARY]
+                 [--builtin BUILTIN-LIST] [--ignore-regex IGNORE_REGEX]
+                 [--ignore-multiline-regex IGNORE_MULTILINE_REGEX] [-I FILES]
+                 [-L WORDS] [--uri-ignore-words-list WORDS] [-r REGEX]
+                 [--uri-regex URI_REGEX] [-s] [--count] [-S SKIP] [-x FILES]
+                 [-i MODE] [-q LEVEL] [-e] [-f] [-H] [-A LINES] [-B LINES]
+                 [-C LINES] [--ignore-sic] [--stdin-single-line]
+                 [--config CONFIG] [--toml TOML]
+                 [files ...]
+codespell: error: unrecognized arguments: --nonsense

@@ -1,0 +1,9 @@
+a.txt:1: teh ==> the
+a.txt:1: teh ==> the
+a.txt:1: teh ==> the
+a.txt:2: recieve ==> receive
+
+-------8<-------
+SUMMARY:
+recieve       1
+teh           3

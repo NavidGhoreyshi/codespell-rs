@@ -1,0 +1,1 @@
+ERROR: invalid --ignore-regex "[" (unterminated character set at position 0)

@@ -1,0 +1,3 @@
+FIXED: a.txt
+  a.txt:1: teh ==> the
+  a.txt:1: recieve ==> receive

@@ -1,0 +1,4 @@
+a.txt:1: foo ==> foo
+a.txt:1: bar ==> barbar  | a reason here
+a.txt:1: baz ==> bazz
+a.txt:1: qux ==> quux

@@ -1,0 +1,5 @@
+teh before
+# ignore-begin
+teh inside
+# ignore-end
+teh after

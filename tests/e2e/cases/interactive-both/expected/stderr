@@ -1,0 +1,3 @@
+FIXED: a.txt
+  a.txt:1: aache ==> ache
+  a.txt:1: teh ==> the

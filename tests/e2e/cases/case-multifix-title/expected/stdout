@@ -1,0 +1,3 @@
+multifix.txt:1: aache ==> cache, ache
+multifix.txt:2: Aache ==> Cache, Ache
+multifix.txt:3: AACHE ==> CACHE, ACHE

@@ -1,0 +1,1 @@
+--ignore-regex '\bteh\b' a.txt

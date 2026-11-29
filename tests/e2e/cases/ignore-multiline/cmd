@@ -1,0 +1,1 @@
+--ignore-multiline-regex '# ignore-begin\n.*# ignore-end\n' a.txt

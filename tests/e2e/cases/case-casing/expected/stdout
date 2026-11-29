@@ -1,0 +1,4 @@
+casing.txt:1: teh ==> the
+casing.txt:2: Teh ==> The
+casing.txt:3: TEH ==> THE
+casing.txt:4: tEh ==> the

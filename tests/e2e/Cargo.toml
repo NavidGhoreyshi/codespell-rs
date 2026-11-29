@@ -1,0 +1,12 @@
+[package]
+name = "e2e"
+description = "End-to-end smoke suite for codespell-rs, snapshot-compared against codespell 2.4.3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dev-dependencies]
+assert_cmd.workspace = true
+snapbox.workspace = true

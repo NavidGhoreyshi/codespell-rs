@@ -1,0 +1,2 @@
+a.txt:1: blacklist ==> blocklist
+a.txt:1: whitelist ==> allowlist, permitlist

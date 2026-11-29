@@ -1,0 +1,1 @@
+int amin = 0; alst value; alloced block;

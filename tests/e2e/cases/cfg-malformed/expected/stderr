@@ -1,0 +1,3 @@
+ERROR: ill-formed config file: File contains no section headers.
+file: '.codespellrc', line: 1
+'no section header here\n'
