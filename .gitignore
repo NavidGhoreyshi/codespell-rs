@@ -1,7 +1,13 @@
 # Build artefacts
 /target
 **/target
-bench-results/
+# Benchmark output. The JSON (and the RSS/provenance captures) are the evidence
+# BENCHMARKS.md is generated from, so they are tracked; everything else here is
+# scratch.
+/bench-results/*
+!/bench-results/*.json
+!/bench-results/*-rss.md
+!/bench-results/*-provenance.txt
 corpora/
 
 # Oracle checkout and virtualenv are machine-local fixture sources, not part of
@@ -12,3 +18,10 @@ corpora/
 # editor / OS noise
 *.swp
 .DS_Store
+
+# Run artifacts: the corpus parity script copies a binary into corpus-results/
+# and dumps full finding lists next to it. Both are reproducible from
+# scripts/corpus-diff.sh; only the JSON benchmark results are evidence worth
+# keeping in the tree.
+/corpus-results/
+*.log

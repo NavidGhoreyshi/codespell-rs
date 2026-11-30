@@ -1,4 +1,0 @@
-WARNING: Cannot decode file using encoding "utf-8": corpora/linux/arch/m68k/hp300/hp300map.map
-WARNING: Trying next encoding "iso-8859-1"
-WARNING: Cannot decode file using encoding "utf-8": corpora/linux/drivers/tty/vt/defkeymap.map
-WARNING: Trying next encoding "iso-8859-1"
