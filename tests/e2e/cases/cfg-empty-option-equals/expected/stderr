@@ -1,0 +1,2 @@
+ERROR: ill-formed config file: Source contains parsing errors: '.codespellrc'
+	[line  2]: '=value\n'

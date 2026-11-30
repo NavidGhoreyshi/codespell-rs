@@ -232,7 +232,7 @@ mod tests {
     fn builtin_help_lists_every_dictionary() {
         let h = builtin_help();
         for (name, _) in codespell_core::dict::BUILTIN_DESCRIPTIONS {
-            assert!(h.contains(&format!("- {name:?}")), "missing {name}");
+            assert!(h.contains(&format!("- '{name}'")), "missing {name}");
         }
         assert!(h.contains("The default is 'clear,rare'."));
     }
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn help_lists_every_option() {
         let h = render("codespell");
-        for o in OPTIONS {
+        for o in OPTIONS.iter().filter(|o| o.visible) {
             let flag = o
                 .short
                 .map_or_else(|| format!("--{}", o.long.unwrap()), |c| format!("-{c}"));

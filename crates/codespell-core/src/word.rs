@@ -173,6 +173,7 @@ mod tests {
     /// default word class, including on non-ASCII and on characters where
     /// Python's `\w` and Rust's `\w` disagree.
     #[test]
+    #[cfg_attr(miri, ignore = "regex compilation under Miri takes minutes")]
     fn scanner_matches_the_pattern() {
         let re = Regex::new(WORD_REGEX_DEF).unwrap();
         let sample = concat!(
@@ -197,6 +198,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "regex compilation under Miri takes minutes")]
     fn plain_patterns_use_the_linear_engine() {
         let p = Pattern::new("[a-z]+").unwrap();
         assert!(!p.is_fancy());
@@ -204,6 +206,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "regex compilation under Miri takes minutes")]
     fn lookarounds_fall_back_to_the_backtracking_engine() {
         let p = Pattern::new("(?<=X)teh").unwrap();
         assert!(p.is_fancy());
@@ -211,6 +214,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "regex compilation under Miri takes minutes")]
     fn patterns_neither_engine_accepts_are_errors() {
         assert!(Pattern::new("[").is_err());
     }

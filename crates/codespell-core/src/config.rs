@@ -219,8 +219,15 @@ fn parse_section_header(line: &str) -> Option<String> {
 fn parse_option(line: &str) -> Option<(String, String)> {
     let idx = line.find(['=', ':'])?;
     let (opt, rest) = line.split_at(idx);
+    let opt = opt.trim();
+    // configparser's option regex is permissive, but `_read` rejects the line
+    // when the name comes out empty (`:value`, `=value`, `:::::::`), which
+    // surfaces as a ParsingError rather than an option with an empty name.
+    if opt.is_empty() {
+        return None;
+    }
     let val = rest[1..].trim();
-    Some((opt.trim().to_string(), val.to_string()))
+    Some((opt.to_string(), val.to_string()))
 }
 
 /// Read `[tool.codespell]` from a TOML file, converting values the way
@@ -295,6 +302,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn ini_sections_and_dash_keys() {
         let dir = std::env::temp_dir().join("cs-cfg-test-1");
         let _ = std::fs::create_dir_all(&dir);
@@ -317,6 +325,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn option_names_are_lowercased() {
         let dir = std::env::temp_dir().join("cs-cfg-test-2");
         let _ = std::fs::create_dir_all(&dir);
@@ -326,6 +335,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn continuation_lines_join_with_newlines() {
         let dir = std::env::temp_dir().join("cs-cfg-test-3");
         let _ = std::fs::create_dir_all(&dir);
@@ -335,6 +345,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn missing_section_header_is_an_error() {
         let dir = std::env::temp_dir().join("cs-cfg-test-4");
         let _ = std::fs::create_dir_all(&dir);
@@ -344,12 +355,14 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn absent_files_are_ignored() {
         let p = Path::new("/nonexistent/definitely/not/here.cfg");
         assert!(read_ini(p).unwrap().is_none());
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn toml_booleans_arrays_and_false() {
         let dir = std::env::temp_dir().join("cs-cfg-test-5");
         let _ = std::fs::create_dir_all(&dir);
@@ -372,6 +385,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes temp files; Miri runs with isolation on")]
     fn toml_must_be_a_table() {
         let dir = std::env::temp_dir().join("cs-cfg-test-6");
         let _ = std::fs::create_dir_all(&dir);

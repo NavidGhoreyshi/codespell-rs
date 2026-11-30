@@ -255,6 +255,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        feature = "reduced-dict",
+        ignore = "the reduced tables only carry 64 entries, so `teh` may be absent"
+    )]
     fn a_dictionary_catches_a_known_typo() {
         let mut d = Dict::new();
         d.push_static(builtin("clear").unwrap());
@@ -282,6 +286,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        feature = "reduced-dict",
+        ignore = "the reduced tables only carry 64 entries, so `teh` may be absent"
+    )]
     fn ignored_words_are_invisible() {
         let mut d = Dict::new();
         d.push_static(builtin("clear").unwrap());
