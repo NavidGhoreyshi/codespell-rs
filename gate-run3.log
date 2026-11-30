@@ -1,0 +1,141 @@
+
+[1m=== cargo fmt --check[0m
+
+[1m=== cargo clippy (pedantic, -D warnings)[0m
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s
+
+[1m=== unsafe audit (forbid(unsafe_code) everywhere)[0m
+
+[1m=== cargo +nightly miri test (core, reduced dictionary)[0m
+test ignore::tests::inline_ignore_needs_a_leading_non_word_char ... ok
+test ignore::tests::sic_markers_are_recognised ... ok
+test ignore::tests::word_lists_are_parsed ... ok
+test report::tests::quiet_bitmask_covers_every_documented_bit ... ok
+test report::tests::summary_columns_match_python_formatting ... ok
+test report::tests::summary_merge_sorts_keys ... ok
+test text::tests::encoding_warnings_can_be_quieted ... ok
+test text::tests::latin1_fallback_is_lossless_for_bytes ... ok
+test text::tests::only_the_first_kilobyte_decides_binaryness ... ok
+test text::tests::splits_on_all_three_newline_styles ... ok
+test word::tests::default_scan_splits_on_punctuation_and_keeps_hyphens_and_apostrophes ... ok
+test word::tests::lookarounds_fall_back_to_the_backtracking_engine ... ignored, regex compilation under Miri takes minutes
+test word::tests::patterns_neither_engine_accepts_are_errors ... ignored, regex compilation under Miri takes minutes
+test word::tests::plain_patterns_use_the_linear_engine ... ignored, regex compilation under Miri takes minutes
+test word::tests::python_word_class_is_not_rusts ... ok
+test word::tests::scanner_matches_the_pattern ... ignored, regex compilation under Miri takes minutes
+
+test result: ok. 31 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 5.96s
+
+   Doc-tests codespell_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+[1m=== E2E under -Zsanitizer=address[0m
+    Finished `dev` profile [unoptimized + partial debuginfo] target(s) in 0.09s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/smoke.rs (target/san-address/x86_64-unknown-linux-gnu/debug/build/e2e/7818b75e0ae1bc6c/out/smoke-7818b75e0ae1bc6c)
+
+running 1 test
+test e2e_cases_match_the_oracle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 39.15s
+
+   Doc-tests e2e
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+[1m=== cargo careful test[0m
+   Doc-tests codespell_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests e2e
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+[1m=== release build (overflow-checks, debug-assertions) + full E2E[0m
+   Compiling codespell-core v0.1.0 (/home/navid/rust-ports/crates/codespell-core)
+   Compiling codespell-rs v0.1.0 (/home/navid/rust-ports/crates/codespell-cli)
+    Finished `release` profile [optimized] target(s) in 1m 12s
+
+running 1 test
+test e2e_cases_match_the_oracle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.61s
+
+   Doc-tests e2e
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+[1m=== cargo deny check + cargo audit[0m
+   ┌─ /home/navid/rust-ports/deny.toml:19:6
+   │
+19 │     "Unicode-DFS-2016",
+   │      ━━━━━━━━━━━━━━━━ unmatched license allowance
+
+warning[license-not-encountered]: license was not encountered
+   ┌─ /home/navid/rust-ports/deny.toml:20:6
+   │
+20 │     "Zlib",
+   │      ━━━━ unmatched license allowance
+
+advisories ok, bans ok, licenses ok, sources ok
+    Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+      Loaded 1590 security advisories (from /home/navid/.cargo/advisory-db)
+    Updating crates.io index
+    Scanning Cargo.lock for vulnerabilities (66 crate dependencies)
+
+[1m=== cargo fuzz (60s per target)[0m
+--- fuzz target: tokenizer
+#2136	NEW    cov: 2911 ft: 4438 corp: 143/732b lim: 11 exec/s: 38 rss: 390Mb L: 11/11 MS: 1 ChangeByte-
+#2351	DONE   cov: 2911 ft: 4438 corp: 143/732b lim: 11 exec/s: 38 rss: 390Mb
+###### Recommended dictionary. ######
+"\000\000\000\000" # Uses: 100
+###### End of recommended dictionary. ######
+Done 2351 runs in 61 second(s)
+--- fuzz target: dict_parse
+"0'" # Uses: 19451
+"\377/" # Uses: 12620
+"\000\000\000>" # Uses: 4155
+"v\000\000\000\000\000\000\000" # Uses: 3438
+###### End of recommended dictionary. ######
+Done 575859 runs in 61 second(s)
+--- fuzz target: config_parse
+"\357\277\275\357\277\275" # Uses: 151
+"\000\000\000\000\000\000\000\033" # Uses: 88
+"%\000\000\000\000\000\000\000" # Uses: 36
+"\377\204" # Uses: 35
+###### End of recommended dictionary. ######
+Done 353986 runs in 61 second(s)
+
+[1m=== UB GATE SUMMARY[0m
+fmt                pass  
+clippy             pass  
+unsafe             pass  
+miri               pass  
+san-address        pass  
+san-undefined      skip  not supported by this toolchain: incorrect value `undefined` for unstable option `sanitizer` - comma separated list of sanitizers: `address`, `cfi`, `dataflow`, `hwaddress`, `kcfi`, `kernel-address`, `kernel-hwaddress`, `leak`, `memory`, `memtag`, `safestack`, `shadow-call-stack`, `thread`, or 'realtime' was expected
+careful            pass  
+release-overflow   pass  
+supply-chain       pass  
+fuzz-tokenizer     pass  
+fuzz-dict_parse    pass  
+fuzz-config_parse  pass  
+
+GATE: PASS
+logged to docs/GATE_LOG.md

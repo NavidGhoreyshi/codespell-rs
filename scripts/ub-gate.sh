@@ -112,6 +112,14 @@ if [[ $FAST -eq 0 ]]; then
 
     # ------------------------------------------------------------ 5/6. san
     for san in address undefined; do
+        # rustc's `undefined` sanitizer is not shipped on every target: the
+        # option is rejected with "incorrect value `undefined`". Detect that and
+        # record a skip with the reason rather than a failure of our code.
+        if ! rustc +nightly -Zsanitizer=$san --print sysroot >/dev/null 2>&1; then
+            reason=$(rustc +nightly -Zsanitizer=$san --print sysroot 2>&1 | grep -o "incorrect value.*" | head -1)
+            record "san-$san" skip "not supported by this toolchain: ${reason:-unknown}"
+            continue
+        fi
         step "E2E under -Zsanitizer=$san"
         export RUSTFLAGS="-Zsanitizer=$san -C debuginfo=1"
         export CARGO_TARGET_DIR="$ROOT/target/san-$san"
