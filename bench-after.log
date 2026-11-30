@@ -1,0 +1,53 @@
+### codespell-rs 0.1.0 (rust)
+### host: Linux 7.0.0-44-generic x86_64 | Intel(R) Core(TM) i7-4500U CPU @ 1.80GHz | 4 cpus | 15 GiB
+
+== 1a. startup: --version  (warmup 3, runs 10)
+Benchmark 1: startup-version
+ 
+ 
+== 1b. startup: single small file  (warmup 3, runs 10)
+Benchmark 1: startup-small-file
+ 
+ 
+== 2. medium repo: codespell itself  (warmup 3, runs 10)
+Benchmark 1: medium-codespell-repo
+ 
+ 
+== 3. large repo: linux 6.12  (warmup 1, runs 3)
+Benchmark 1: large-linux
+ 
+ 
+== 4. large repo with -w on a throwaway copy  (warmup 1, runs 2)
+Benchmark 1: large-write-inplace
+ 
+ 
+== 5. option-heavy: builtins clear,rare,informal,code,names + 50 -L words + 2 --ignore-regex  (warmup 1, runs 3)
+Benchmark 1: options-heavy
+ 
+ 
+== 6. stdin: 50 MB piped in  (warmup 3, runs 10)
+Benchmark 1: stdin-50mb
+ 
+ 
+
+== peak RSS (kB, /usr/bin/time -v)
+| scenario | peak RSS kB |
+|---|---|
+| startup-small-file | 12572 |
+| medium-codespell-repo | 17304 |
+| large-linux | 95976 |
+| stdin-50mb | 503220 |
+who: after
+binary: /home/navid/rust-ports/target/release/codespell-rs
+python: 3.12.10
+kernel: Linux 7.0.0-44-generic x86_64
+cpu: model name	: Intel(R) Core(TM) i7-4500U CPU @ 1.80GHz
+cpus: 4
+mem: 15 GiB
+hyperfine: hyperfine 1.19.0
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25)
+codespell-version: codespell-rs 0.1.0 (codespell 2.4.3)
+corpora: linux 6.12 sha256 b1a2562be56e42afb3f8489d4c2a7ac472ac23098f1ef1c1e40da601f54625eb
+corpora: codespell v2.4.3 git 57b21406f092110c18776e39b0bda50d37c945c8
+
+wrote /home/navid/rust-ports/bench-results/after-*.json / .md

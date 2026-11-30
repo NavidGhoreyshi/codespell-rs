@@ -1,0 +1,334 @@
+oracle-src/README.rst:8: adn ==> and
+oracle-src/README.rst:122: wrod ==> word
+oracle-src/README.rst:122: Wrod ==> Word
+oracle-src/README.rst:122: wrod ==> word
+oracle-src/README.rst:187: wrod ==> word
+oracle-src/pyproject-codespell.precommit-toml:5: adn ==> and
+oracle-src/pyproject-codespell.precommit-toml:5: wrod ==> word
+oracle-src/example/code.c:14: opem ==> open
+oracle-src/example/code.c:16: buring ==> burying, burning, burin, during
+oracle-src/codespell_lib/tests/test_basic.py:89: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:111: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:114: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:126: nin ==> inn, min, bin, nine
+oracle-src/codespell_lib/tests/test_basic.py:147: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:147: AbAnDoNnEd ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:163: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:163: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:185: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:185: occured ==> occurred
+oracle-src/codespell_lib/tests/test_basic.py:185: teh ==> the
+oracle-src/codespell_lib/tests/test_basic.py:195: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:196: occured ==> occurred
+oracle-src/codespell_lib/tests/test_basic.py:197: teh ==> the
+oracle-src/codespell_lib/tests/test_basic.py:209: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:213: woudn't ==> wouldn't
+oracle-src/codespell_lib/tests/test_basic.py:215: woudn’t ==> wouldn’t
+oracle-src/codespell_lib/tests/test_basic.py:227: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:249: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:272: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:292: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:303: ackward ==> awkward, backward
+oracle-src/codespell_lib/tests/test_basic.py:313: ackward ==> awkward, backward
+oracle-src/codespell_lib/tests/test_basic.py:347: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:355: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:365: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:366: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:367: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:368: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:369: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:370: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:371: ackward ==> awkward, backward
+oracle-src/codespell_lib/tests/test_basic.py:372: ackward ==> awkward, backward
+oracle-src/codespell_lib/tests/test_basic.py:373: ackward ==> awkward, backward
+oracle-src/codespell_lib/tests/test_basic.py:374: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:378: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:401: MIS ==> MISS, MIST
+oracle-src/codespell_lib/tests/test_basic.py:403: MIS ==> MISS, MIST
+oracle-src/codespell_lib/tests/test_basic.py:403: Mis ==> Miss, Mist
+oracle-src/codespell_lib/tests/test_basic.py:403: mis ==> miss, mist
+oracle-src/codespell_lib/tests/test_basic.py:409: miS ==> miss, mist
+oracle-src/codespell_lib/tests/test_basic.py:414: MIS ==> MISS, MIST
+oracle-src/codespell_lib/tests/test_basic.py:419: MIS ==> MISS, MIST
+oracle-src/codespell_lib/tests/test_basic.py:421: Mis ==> Miss, Mist
+oracle-src/codespell_lib/tests/test_basic.py:423: Mis ==> Miss, Mist
+oracle-src/codespell_lib/tests/test_basic.py:424: mis ==> miss, mist
+oracle-src/codespell_lib/tests/test_basic.py:436: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:445: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:445: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:446: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:452: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:452: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:452: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:464: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:464: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:464: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:465: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:465: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:465: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:466: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:466: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:466: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:468: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:468: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:468: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:468: igore ==> ignore
+oracle-src/codespell_lib/tests/test_basic.py:485: igore ==> ignore
+oracle-src/codespell_lib/tests/test_basic.py:485: igore ==> ignore
+oracle-src/codespell_lib/tests/test_basic.py:506: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:507: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:508: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:510: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:512: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:513: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:515: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:515: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:517: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:517: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:519: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:521: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:523: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:524: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:537: wrod ==> word
+oracle-src/codespell_lib/tests/test_basic.py:537: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:546: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:546: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:550: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:559: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:564: abondon ==> abandon
+oracle-src/codespell_lib/tests/test_basic.py:564: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:609: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:610: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:611: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:612: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:616: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:616: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:621: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:622: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:623: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:624: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:625: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:652: naieve ==> naive
+oracle-src/codespell_lib/tests/test_basic.py:655: Speling ==> Spelling
+oracle-src/codespell_lib/tests/test_basic.py:661: Speling ==> Spelling
+oracle-src/codespell_lib/tests/test_basic.py:668: Speling ==> Spelling
+oracle-src/codespell_lib/tests/test_basic.py:705: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:711: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:730: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:751: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:766: erorr ==> error
+oracle-src/codespell_lib/tests/test_basic.py:785: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:787: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:799: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:800: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:802: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:803: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:808: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:831: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:832: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:834: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:835: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:837: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:838: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:841: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:859: ACII ==> ASCII
+oracle-src/codespell_lib/tests/test_basic.py:886: adoptor ==> adopter, adaptor
+oracle-src/codespell_lib/tests/test_basic.py:897: Adoptor ==> Adopter, Adaptor
+oracle-src/codespell_lib/tests/test_basic.py:908: ADOPTOR ==> ADOPTER, ADAPTOR
+oracle-src/codespell_lib/tests/test_basic.py:919: AdOpToR ==> adopter, adaptor
+oracle-src/codespell_lib/tests/test_basic.py:944: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:955: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:967: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:980: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:989: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1001: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1035: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1044: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1048: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1048: donn ==> done, don
+oracle-src/codespell_lib/tests/test_basic.py:1051: donn ==> done, don
+oracle-src/codespell_lib/tests/test_basic.py:1052: donn ==> done, don
+oracle-src/codespell_lib/tests/test_basic.py:1071: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1074: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1075: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1078: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1123: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1124: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1146: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1150: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1153: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1157: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1162: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1164: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1166: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1176: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1184: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1185: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1190: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1190: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1194: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1197: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1199: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1203: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1204: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1207: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1208: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1209: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1210: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1211: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1212: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1213: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1214: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1216: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1224: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1225: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1226: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1227: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1241: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1249: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1250: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1255: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1255: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1259: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1262: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1264: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1268: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1269: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1270: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1271: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1279: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1280: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1281: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1443: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1443: donn ==> done, don
+oracle-src/codespell_lib/tests/test_basic.py:1445: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1454: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1508: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1514: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1527: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1581: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1592: Thsi ==> This
+oracle-src/codespell_lib/tests/test_basic.py:1599: Thsi ==> This
+oracle-src/codespell_lib/tests/test_basic.py:1603: Thsi ==> This
+oracle-src/codespell_lib/tests/test_basic.py:1619: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1620: exmaple ==> example
+oracle-src/codespell_lib/tests/test_basic.py:1621: abilty ==> ability
+oracle-src/codespell_lib/tests/test_basic.py:1637: abandonned ==> abandoned
+oracle-src/codespell_lib/tests/test_basic.py:1638: exmaple ==> example
+oracle-src/codespell_lib/tests/test_basic.py:1639: abilty ==> ability
+oracle-src/codespell_lib/data/dictionary.txt:10310: trough ==> through
+oracle-src/codespell_lib/data/dictionary.txt:10788: calculatable ==> calculable
+oracle-src/codespell_lib/data/dictionary.txt:14161: compliancy ==> compliance
+oracle-src/codespell_lib/data/dictionary.txt:14195: commata ==> commas
+oracle-src/codespell_lib/data/dictionary.txt:14212: commend ==> comment, command
+oracle-src/codespell_lib/data/dictionary.txt:14214: commend ==> comment, command
+oracle-src/codespell_lib/data/dictionary.txt:14215: commend ==> comment, command
+oracle-src/codespell_lib/data/dictionary.txt:14216: commend ==> comment, command
+oracle-src/codespell_lib/data/dictionary.txt:14217: commends ==> comments, commands
+oracle-src/codespell_lib/data/dictionary.txt:14222: commends ==> comments, commands
+oracle-src/codespell_lib/data/dictionary.txt:14320: commend ==> comment, command
+oracle-src/codespell_lib/data/dictionary.txt:14323: commends ==> comments, commands
+oracle-src/codespell_lib/data/dictionary.txt:14347: commend ==> comment, command
+oracle-src/codespell_lib/data/dictionary.txt:14351: commends ==> comments, commands
+oracle-src/codespell_lib/data/dictionary.txt:18159: crated ==> created
+oracle-src/codespell_lib/data/dictionary.txt:19569: derails ==> details
+oracle-src/codespell_lib/data/dictionary.txt:21426: dervice ==> device, service
+oracle-src/codespell_lib/data/dictionary.txt:21427: dervices ==> devices, services
+oracle-src/codespell_lib/data/dictionary.txt:22381: discreet ==> discrete
+oracle-src/codespell_lib/data/dictionary.txt:28629: florescent ==> fluorescent
+oracle-src/codespell_lib/data/dictionary.txt:28633: florescent ==> fluorescent
+oracle-src/codespell_lib/data/dictionary.txt:28745: followings ==> following
+oracle-src/codespell_lib/data/dictionary.txt:28763: followings ==> following
+oracle-src/codespell_lib/data/dictionary.txt:28767: followings ==> following
+oracle-src/codespell_lib/data/dictionary.txt:29020: formate ==> format
+oracle-src/codespell_lib/data/dictionary.txt:29021: formates ==> formats
+oracle-src/codespell_lib/data/dictionary.txt:36576: leas ==> least, lease
+oracle-src/codespell_lib/data/dictionary.txt:37207: loner ==> longer
+oracle-src/codespell_lib/data/dictionary.txt:37539: manger ==> manager
+oracle-src/codespell_lib/data/dictionary.txt:37540: mangers ==> managers
+oracle-src/codespell_lib/data/dictionary.txt:37765: mater ==> matter, master, mother
+oracle-src/codespell_lib/data/dictionary.txt:41637: ore ==> or
+oracle-src/codespell_lib/data/dictionary.txt:41792: setted ==> set
+oracle-src/codespell_lib/data/dictionary.txt:43672: Parma ==> Param
+oracle-src/codespell_lib/data/dictionary.txt:43905: pares ==> pairs
+oracle-src/codespell_lib/data/dictionary.txt:44992: pleas ==> please
+oracle-src/codespell_lib/data/dictionary.txt:50042: ream ==> stream
+oracle-src/codespell_lib/data/dictionary.txt:51856: retuned ==> returned
+oracle-src/codespell_lib/data/dictionary.txt:52931: scrip ==> script
+oracle-src/codespell_lib/data/dictionary.txt:52943: scrip ==> script
+oracle-src/codespell_lib/data/dictionary.txt:55504: spacial ==> special, spatial
+oracle-src/codespell_lib/data/dictionary.txt:56679: steams ==> streams
+oracle-src/codespell_lib/data/dictionary.txt:62896: vie ==> via
+oracle-src/codespell_lib/data/dictionary.txt:64100: whats ==> what's
+oracle-src/codespell_lib/data/dictionary.txt:64243: whet ==> when, what, wet
+oracle-src/codespell_lib/data/dictionary.txt:64404: singe ==> single
+oracle-src/codespell_lib/data/dictionary_usage.txt:8: useability ==> usability
+oracle-src/codespell_lib/data/dictionary_usage.txt:24: useability ==> usability
+oracle-src/codespell_lib/data/linux-kernel.exclude:1: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:2: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:3: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:4: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:5: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:6: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:7: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:8: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:9: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:10: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:11: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:12: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:13: Dyas ==> Dryas
+oracle-src/codespell_lib/data/linux-kernel.exclude:17: compatability ==> compatibility
+oracle-src/codespell_lib/data/linux-kernel.exclude:18: compatability ==> compatibility
+oracle-src/codespell_lib/data/linux-kernel.exclude:19: compatability ==> compatibility
+oracle-src/codespell_lib/data/linux-kernel.exclude:20: compatability ==> compatibility
+oracle-src/codespell_lib/data/linux-kernel.exclude:23: Teh ==> The
+oracle-src/codespell_lib/data/linux-kernel.exclude:23: teh ==> the
+oracle-src/codespell_lib/data/linux-kernel.exclude:24: teh ==> the
+oracle-src/codespell_lib/data/linux-kernel.exclude:24: chello ==> cello
+oracle-src/codespell_lib/data/linux-kernel.exclude:25: teh ==> the
+oracle-src/codespell_lib/data/linux-kernel.exclude:28: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:29: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:31: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:32: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:33: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:34: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:35: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:36: millenium ==> millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:37: millenium ==> millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:38: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:39: millenium ==> millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:41: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:42: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:43: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:44: Millenium ==> Millennium
+oracle-src/codespell_lib/data/linux-kernel.exclude:47: Internation ==> International
+oracle-src/codespell_lib/data/linux-kernel.exclude:48: Internation ==> International
+oracle-src/codespell_lib/data/linux-kernel.exclude:50: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:51: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:52: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:54: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:55: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:56: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:57: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:58: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:59: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:60: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:61: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:62: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:63: ECT ==> ETC
+oracle-src/codespell_lib/data/linux-kernel.exclude:68: whic ==> which
+oracle-src/codespell_lib/data/linux-kernel.exclude:72: ect ==> etc
+oracle-src/codespell_lib/data/linux-kernel.exclude:73: infinit ==> infinite
+oracle-src/codespell_lib/data/linux-kernel.exclude:74: infinit ==> infinite
+oracle-src/codespell_lib/data/linux-kernel.exclude:76: ISNT ==> ISN'T
+oracle-src/codespell_lib/data/linux-kernel.exclude:77: Teh ==> The
+oracle-src/codespell_lib/data/linux-kernel.exclude:78: Teh ==> The
+oracle-src/codespell_lib/data/linux-kernel.exclude:79: Teh ==> The
+oracle-src/codespell_lib/data/linux-kernel.exclude:80: Teh ==> The
+oracle-src/codespell_lib/data/linux-kernel.exclude:81: pallete ==> palette
+oracle-src/codespell_lib/data/linux-kernel.exclude:82: pallete ==> palette
+oracle-src/codespell_lib/data/linux-kernel.exclude:83: pallete ==> palette
+oracle-src/codespell_lib/data/linux-kernel.exclude:84: virtualY ==> virtually
+oracle-src/codespell_lib/data/linux-kernel.exclude:85: archType ==> archetype
+oracle-src/codespell_lib/data/linux-kernel.exclude:86: Satelite ==> Satellite
+oracle-src/codespell_lib/data/linux-kernel.exclude:87: SMOE ==> SOME

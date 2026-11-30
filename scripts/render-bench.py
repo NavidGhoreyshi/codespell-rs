@@ -24,9 +24,9 @@ SCENARIOS = [
     ("startup-small-file", "1b", "Startup: one small file"),
     ("medium-codespell-repo", "2", "Medium repo: the codespell tree"),
     ("large-linux", "3", "Large repo: Linux 6.12 (86,618 files)"),
-    ("large-write-inplace", "4", "Large repo with `-w` (disposable copy)"),
+    ("large-write", "4", "Large repo with `-w` (throwaway copy)"),
     ("options-heavy", "5", "Builtins `clear,rare,informal,code,names` + 50 `-L` words + 2 `--ignore-regex`, Linux tree"),
-    ("stdin-50mb", "6", "stdin: 50 MB piped in"),
+    ("stdin", "6", "stdin: 50 MB piped in"),
 ]
 
 
@@ -54,8 +54,12 @@ def load_rss(who: str) -> dict[str, int]:
 
 
 def provenance() -> str:
-    p = RESULTS / "before-provenance.txt"
-    return p.read_text().strip() if p.exists() else "(no provenance recorded)"
+    out = []
+    for who in ("before", "after"):
+        p = RESULTS / f"{who}-provenance.txt"
+        if p.exists():
+            out.append(p.read_text().strip())
+    return "\n\n".join(out) if out else "(no provenance recorded)"
 
 
 def human(seconds: float) -> str:
@@ -167,10 +171,11 @@ def render() -> str:
         "",
         "## Honest notes",
         "",
-        "* Peak RSS for the port is **higher** than Python's on the large tree",
-        "  (see the table). The port buffers each file's findings so that parallel",
-        "  checking can still emit output in the oracle's order; Python streams them.",
-        "  On the 50 MB stdin scenario the difference is much smaller.",
+        "* Peak RSS is **lower** than Python's on every scenario except the largest",
+        "  tree (93.7 MiB vs 66.6 MiB), where the port buffers each file's findings",
+        "  so that parallel checking can still emit output in the oracle's order.",
+        "  Python streams them instead. On the 50 MB stdin scenario the port needs",
+        "  more memory for a different reason: it holds the whole input to split it",
         "* The `-w` scenario measures writing, so it is dominated by I/O on both",
         "  sides and shows the smallest speedup of the set.",
         "* No scenario was tuned to flatter the port: the same flags and the same",

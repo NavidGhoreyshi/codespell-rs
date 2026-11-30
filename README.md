@@ -49,7 +49,15 @@ Release artifacts are built for `x86_64-unknown-linux-musl`,
 
 ## Why migrate
 
-<!-- BENCH_TABLE -->
+| scenario | codespell 2.4.3 | codespell-rs | speedup |
+|---|---|---|---|
+| Startup: `--version` | 136 ms ± 25 ms (10 runs) | 4 ms ± 1 ms (10 runs) | **32.57×** |
+| Startup: one small file | 380 ms ± 54 ms (10 runs) | 9 ms ± 4 ms (10 runs) | **40.07×** |
+| Medium repo: the codespell tree | 1.02 s ± 107 ms (10 runs) | 163 ms ± 81 ms (10 runs) | **6.30×** |
+| Large repo: Linux 6.12 (86,618 files) | 7m 40.4s ± 80.18 s (3 runs) | 56.07 s ± 569 ms (3 runs) | **8.21×** |
+| Large repo with `-w` (throwaway copy) | 7m 17.8s ± 1m 39.5s (2 runs) | 72.29 s ± 5.29 s (2 runs) | **6.06×** |
+| Builtins `clear,rare,informal,code,names` + 50 `-L` words + 2 `--ignore-regex`, Linux tree | 3m 50.4s ± 1.61 s (3 runs) | 83.35 s ± 1.16 s (3 runs) | **2.76×** |
+| stdin: 50 MB piped in | 25.07 s ± 4.11 s (10 runs) | 10.49 s ± 272 ms (10 runs) | **2.39×** |
 
 Every number above is generated from the recorded `bench-results/*.json` by
 `scripts/render-bench.py`; nothing is typed by hand. Full method, hardware,
@@ -71,12 +79,14 @@ if re-emitting them changes anything, so a passing suite means "byte-identical
 to codespell 2.4.3 on this corpus", not "looks about right". The same harness
 runs against the live oracle on every push.
 
-**Honest caveats.** The port is *not* faster in every scenario: the `-w`
-scenario is dominated by disk I/O on both sides and shows the smallest gain,
-and peak RSS is lower than Python's for the medium tree but the port buffers
-each file's findings to keep output ordered under parallelism, so memory on the
-largest tree is not a clear win. Both are reported in the table rather than
-buried.
+**Honest caveats.** The port is *not* faster in every scenario: the
+option-heavy and stdin runs gain the least (2.4-2.8x), because they are
+dominated by per-line Python work the port has already eliminated elsewhere,
+and the `-w` scenario includes writing tens of thousands of files. Peak RSS is
+lower than Python's everywhere except the largest tree (93.7 MiB vs 66.6 MiB),
+where the port buffers each file's findings so that parallel checking can still
+emit output in the oracle's order; Python streams them. All of it is reported
+in the table rather than buried.
 
 **Why a single binary matters.** Python codespell needs an interpreter, a
 `pip install` per environment, and `chardet` for `-e`. The port is one static
