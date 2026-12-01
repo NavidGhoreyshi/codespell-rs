@@ -45,7 +45,7 @@ SMALL="${CORPUS}/small/one.txt"
 mkdir -p "${CORPUS}/small"
 printf 'This is a small file with a cuople of typos in it.\nNothing more to say.\n' > "$SMALL"
 
-EXCLUDE="${ROOT}/dictionaries/linux-kernel.exclude"
+EXCLUDE="${ROOT}/crates/codespell-core/dictionaries/linux-kernel.exclude"
 [[ -d "${ROOT}/oracle-src/codespell_lib" ]] || { echo "missing oracle-src checkout" >&2; exit 1; }
 LINUX="${CORPUS}/linux"
 [[ -d "$LINUX" ]] || { echo "missing ${LINUX} (run scripts/fetch-corpora.sh)" >&2; exit 1; }
@@ -69,7 +69,7 @@ fi
 # 50 -L words taken from the dictionary so they are real misspellings.
 IGN_ARGS_FILE="${CORPUS}/ignore-args.txt"
 if [[ ! -f "$IGN_ARGS_FILE" ]]; then
-    python3 - "${ROOT}/dictionaries/dictionary.txt" "$IGN_ARGS_FILE" <<'PY'
+    python3 - "${ROOT}/crates/codespell-core/dictionaries/dictionary.txt" "$IGN_ARGS_FILE" <<'PY'
 import sys
 keys = []
 with open(sys.argv[1], encoding="utf-8") as f:
@@ -136,7 +136,7 @@ fi
 if should_run large-linux; then
 echo "== 3. large repo: linux 6.12  (warmup $WARMUP_LARGE, runs $RUNS_LARGE)"
 bench_hf "large-linux" "$ROOT" "$WARMUP_LARGE" "$RUNS_LARGE" \
-    "$BIN -x dictionaries/linux-kernel.exclude corpora/linux"
+    "$BIN -x crates/codespell-core/dictionaries/linux-kernel.exclude corpora/linux"
 fi
 
 if should_run large-write; then
@@ -151,7 +151,7 @@ TARBALL="${CORPUS}/linux-6.12.tar.xz"
     --export-json "${OUT}/${WHO}-large-write.json" \
     --export-markdown "${OUT}/${WHO}-large-write.md" \
     --command-name "large-write-inplace" \
-    "$BIN -w -x dictionaries/linux-kernel.exclude '$W_DIR'" ) 2>&1 \
+    "$BIN -w -x crates/codespell-core/dictionaries/linux-kernel.exclude '$W_DIR'" ) 2>&1 \
     | grep -vE "^(Warning|  )" | tail -14
 rm -rf "$W_DIR"
 fi
@@ -180,7 +180,7 @@ echo "== peak RSS (kB, /usr/bin/time -v)"
 printf '| scenario | peak RSS kB |\n|---|---|\n'
 peak_rss "startup-small-file" "$BIN" "$SMALL"
 peak_rss "medium-codespell-repo" "$BIN" oracle-src
-peak_rss "large-linux" "$BIN" -x dictionaries/linux-kernel.exclude corpora/linux
+peak_rss "large-linux" "$BIN" -x crates/codespell-core/dictionaries/linux-kernel.exclude corpora/linux
 } | tee "${OUT}/${WHO}-rss.md"
 rss_stdin=$( { cd "$ROOT" && cat "$STDIN_FILE" | $TIME_BIN -v $BIN - 2>&1 >/dev/null; } | grep "Maximum resident set" | grep -oE '[0-9]+' || true )
 printf '| stdin-50mb | %s |\n' "${rss_stdin:-n/a}" | tee -a "${OUT}/${WHO}-rss.md"

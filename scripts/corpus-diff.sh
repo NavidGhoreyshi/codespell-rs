@@ -54,7 +54,7 @@ if [[ "$WHICH" == "all" || "$WHICH" == "cpython" ]]; then
     run_case cpython corpora/cpython || fail=1
 fi
 if [[ "$WHICH" == "all" || "$WHICH" == "linux" ]]; then
-    run_case linux -x dictionaries/linux-kernel.exclude corpora/linux || fail=1
+    run_case linux -x crates/codespell-core/dictionaries/linux-kernel.exclude corpora/linux || fail=1
 fi
 
 if [[ $fail -eq 0 ]]; then

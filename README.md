@@ -32,20 +32,19 @@ Anything that knowingly differs is listed in [`docs/DIVERGENCES.md`](docs/DIVERG
 ## Install
 
 ```sh
-cargo install codespell-rs          # from crates.io (see the TODO below)
+cargo install codespell-rs          # from crates.io
 # or a prebuilt static binary:
-curl -L https://github.com/example/codespell-rs/releases/latest/download/codespell-rs-x86_64-unknown-linux-musl -o codespell-rs
+curl -L https://github.com/NavidGhoreyshi/codespell-rs/releases/latest/download/codespell-rs-x86_64-unknown-linux-musl -o codespell-rs
 chmod +x codespell-rs
 ```
 
 Release artifacts are built for `x86_64-unknown-linux-musl`,
-`aarch64-apple-darwin`, `x86_64-apple-darwin` and
-`x86_64-pc-windows-msvc`.
+`aarch64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`
+and `x86_64-pc-windows-msvc`.
 
-> **TODO:** `codespell-rs` is a placeholder name. Confirm the crate and binary
-> name before publishing; the CLI takes its `prog` name from `argv[0]`, so
-> installing the binary as `codespell` makes every usage message byte-identical
-> to upstream.
+> The crate and binary are both `codespell-rs`. The CLI takes its `prog` name
+> from `argv[0]`, so installing or symlinking the binary as `codespell` makes
+> every usage message byte-identical to upstream.
 
 ## Why migrate
 
@@ -80,10 +79,10 @@ to codespell 2.4.3 on this corpus", not "looks about right". The same harness
 runs against the live oracle on every push.
 
 **Honest caveats.** The port is *not* faster in every scenario: the
-option-heavy and stdin runs gain the least (2.4-2.8x), because they are
+option-heavy and stdin runs gain the least (5.6-6.8x), because they are
 dominated by per-line Python work the port has already eliminated elsewhere,
 and the `-w` scenario includes writing tens of thousands of files. Peak RSS is
-lower than Python's everywhere except the largest tree (93.7 MiB vs 66.6 MiB),
+lower than Python's everywhere except the largest tree (99.2 MiB vs 66.3 MiB),
 where the port buffers each file's findings so that parallel checking can still
 emit output in the oracle's order; Python streams them. All of it is reported
 in the table rather than buried.
@@ -130,7 +129,7 @@ to the port keeps its skip globs, ignore lists and quiet level.
 **pre-commit.** The hook ids are `codespell-rs` and `codespell-rs-write`:
 
 ```yaml
-- repo: https://github.com/example/codespell-rs
+- repo: https://github.com/NavidGhoreyshi/codespell-rs
   rev: v0.1.0
   hooks:
   - id: codespell-rs
@@ -141,7 +140,7 @@ to the port keeps its skip globs, ignore lists and quiet level.
 ```yaml
 - name: codespell-rs
   run: |
-    curl -L https://github.com/example/codespell-rs/releases/latest/download/codespell-rs-x86_64-unknown-linux-musl -o /usr/local/bin/codespell
+    curl -L https://github.com/NavidGhoreyshi/codespell-rs/releases/latest/download/codespell-rs-x86_64-unknown-linux-musl -o /usr/local/bin/codespell
     chmod +x /usr/local/bin/codespell
     codespell --check-filenames --skip '*.po,*.ts'
 ```
@@ -177,6 +176,6 @@ discussion of sharing dictionaries: [codespell#3225](https://github.com/codespel
 
 ## License
 
-GPL-2.0, matching upstream codespell. The dictionaries under `dictionaries/`
+GPL-2.0, matching upstream codespell. The dictionaries under `crates/codespell-core/dictionaries/`
 are CC-BY-SA 3.0 from the codespell project; see [`NOTICE`](NOTICE) for the
 attribution required when redistributing binaries.

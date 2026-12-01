@@ -7,7 +7,10 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.82"
 license = "GPL-2.0-only"
-repository = "https://github.com/example/codespell-rs"
+repository = "https://github.com/NavidGhoreyshi/codespell-rs"
+readme = "README.md"
+keywords = ["spellcheck", "codespell", "typos", "lint", "cli"]
+categories = ["command-line-utilities", "development-tools"]
 authors = ["codespell-rs contributors"]
 
 [workspace.dependencies]

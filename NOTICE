@@ -15,7 +15,7 @@ Copyright (C) 2011 ProFUSION embedded systems, distributed under GPL-2.0.
 Dictionary data -- CC-BY-SA 3.0
 -------------------------------------------------------------------------------
 
-Everything under dictionaries/ is copied verbatim from codespell 2.4.3
+Everything under codespell-core's dictionaries/ directory is copied verbatim from codespell 2.4.3
 (codespell_lib/data/) and is licensed under Creative Commons
 Attribution-ShareAlike 3.0 Unported (CC-BY-SA 3.0):
 
@@ -30,7 +30,7 @@ crates/codespell-core/build.rs, so redistributed binaries contain CC-BY-SA 3.0
 data and must carry this attribution.  If you modify a dictionary and
 redistribute the result, the modified dictionary must stay under CC-BY-SA 3.0.
 
-Files under dictionaries/:
+Files under codespell-core/dictionaries/:
     dictionary.txt                          (builtin: clear)
     dictionary_rare.txt                     (builtin: rare)
     dictionary_informal.txt                 (builtin: informal)

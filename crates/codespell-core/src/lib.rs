@@ -25,7 +25,7 @@ pub use report::{CheckOutcome, Colors, Options, Quiet};
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The upstream codespell release this port tracks. Bumping it is a deliberate
-/// act: the dictionaries under `dictionaries/` and the behaviour in this crate
+/// act: the dictionaries under `crates/codespell-core/dictionaries/` and the behaviour in this crate
 /// are pinned to that release.
 pub const UPSTREAM_VERSION: &str = "2.4.3";
 

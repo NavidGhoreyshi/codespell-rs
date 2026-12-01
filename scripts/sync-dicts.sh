@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Resync dictionaries/ from the pinned upstream checkout, and verify that the
+# Resync crates/codespell-core/dictionaries/ from the pinned upstream checkout, and verify that the
 # baked-in tables still parse. Run this when bumping codespell-core's
 # UPSTREAM_VERSION.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="${ROOT}/oracle-src/codespell_lib/data"
-DST="${ROOT}/dictionaries"
+DST="${ROOT}/crates/codespell-core/dictionaries"
 
 [[ -d "$SRC" ]] || { echo "missing $SRC (run scripts/sync-oracle.sh)" >&2; exit 1; }
 

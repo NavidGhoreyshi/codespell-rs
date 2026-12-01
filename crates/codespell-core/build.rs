@@ -29,7 +29,7 @@ const BUILTINS: &[(&str, &str)] = &[
 
 fn main() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let dict_dir = manifest.join("../../dictionaries");
+    let dict_dir = manifest.join("dictionaries");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let target = out_dir.join("builtin_dicts.rs");
 
