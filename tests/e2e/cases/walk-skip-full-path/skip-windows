@@ -1,0 +1,1 @@
+The `-S './sub/*'` pattern uses POSIX separators; Windows emits backslash paths, so the oracle and the port both treat it differently from the Linux snapshot.

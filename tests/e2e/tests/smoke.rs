@@ -200,17 +200,15 @@ fn discover_cases() -> Vec<Case> {
 
 fn normalise(bytes: &[u8], work: &Path) -> Vec<u8> {
     let needle = work.to_string_lossy();
-    let mut text = String::from_utf8_lossy(bytes)
+    let text = String::from_utf8_lossy(bytes)
         .replace(needle.as_ref(), "@CWD@")
         .replace("\r\n", "\n");
     // Windows prints `codespell.exe` and backslash paths; the snapshots are
     // generated on Linux, so compare the platform's output in POSIX spelling.
     #[cfg(windows)]
-    {
-        text = text
-            .replace("codespell.exe", "codespell")
-            .replace('\\', "/");
-    }
+    let text = text
+        .replace("codespell.exe", "codespell")
+        .replace('\\', "/");
     text.into_bytes()
 }
 
@@ -265,11 +263,19 @@ fn e2e_cases_match_the_oracle() {
         std::fs::create_dir_all(&progdir).unwrap();
         let prog = progdir.join(exe_name("codespell"));
         std::fs::copy(&bin, &prog).unwrap();
+        // On Windows, invoking the extensionless path still resolves the
+        // adjacent `codespell.exe`, but leaves `.exe` out of argv[0]; argparse
+        // therefore wraps usage lines exactly as it does on Unix.
+        let invoked = if cfg!(windows) {
+            prog.with_extension("")
+        } else {
+            prog.clone()
+        };
 
         let cmd = std::fs::read_to_string(case.dir.join("cmd")).unwrap();
         let args = shlex(cmd.trim());
 
-        let mut command = Command::new(&prog);
+        let mut command = Command::new(&invoked);
         command
             .args(&args)
             .current_dir(&work)
