@@ -200,7 +200,17 @@ fn discover_cases() -> Vec<Case> {
 
 fn normalise(bytes: &[u8], work: &Path) -> Vec<u8> {
     let needle = work.to_string_lossy();
-    let text = String::from_utf8_lossy(bytes).replace(needle.as_ref(), "@CWD@");
+    let mut text = String::from_utf8_lossy(bytes)
+        .replace(needle.as_ref(), "@CWD@")
+        .replace("\r\n", "\n");
+    // Windows prints `codespell.exe` and backslash paths; the snapshots are
+    // generated on Linux, so compare the platform's output in POSIX spelling.
+    #[cfg(windows)]
+    {
+        text = text
+            .replace("codespell.exe", "codespell")
+            .replace('\\', "/");
+    }
     text.into_bytes()
 }
 
@@ -295,8 +305,14 @@ fn e2e_cases_match_the_oracle() {
             .trim()
             .parse()
             .unwrap();
-        let want_stdout = std::fs::read(exp.join("stdout")).unwrap_or_default();
-        let want_stderr = std::fs::read(exp.join("stderr")).unwrap_or_default();
+        let want_stdout = normalise(
+            &std::fs::read(exp.join("stdout")).unwrap_or_default(),
+            &work,
+        );
+        let want_stderr = normalise(
+            &std::fs::read(exp.join("stderr")).unwrap_or_default(),
+            &work,
+        );
         let got_stdout = normalise(&out.stdout, &work);
         let got_stderr = normalise(&out.stderr, &work);
 
