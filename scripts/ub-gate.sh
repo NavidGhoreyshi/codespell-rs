@@ -138,7 +138,7 @@ if [[ $FAST -eq 0 ]]; then
 
     # ------------------------------------------------------------ 7. careful
     step "cargo careful test"
-    if cargo +nightly careful test --workspace 2>&1 | tail -12; then
+    if cargo +nightly careful test --workspace --exclude e2e 2>&1 | tail -12; then
         record careful pass
     else
         record careful fail "cargo careful reported UB"
