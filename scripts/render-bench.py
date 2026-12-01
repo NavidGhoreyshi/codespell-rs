@@ -115,6 +115,22 @@ def table() -> tuple[str, list[str]]:
 def render() -> str:
     tbl, notes = table()
     prov = provenance()
+    before_rss = load_rss("before")
+    after_rss = load_rss("after")
+    large_before = rss_human(before_rss.get("large-linux", 0))
+    large_after = rss_human(after_rss.get("large-linux", 0))
+    before_linux = load("before", "large-linux")
+    if before_linux:
+        linux_wall = human(before_linux["mean"])
+        linux_user = before_linux.get("user", 0.0)
+        linux_cpu = 100.0 * (linux_user + before_linux.get("system", 0.0)) / before_linux["mean"]
+        linux_line = (
+            f"A single `codespell` pass over Linux 6.12 on this machine takes"
+            f" **{linux_wall}** wall clock ({linux_user:.0f} s user,"
+            f" {linux_cpu:.0f}% CPU — it is single-threaded)."
+        )
+    else:
+        linux_line = "A single `codespell` pass over Linux 6.12 is expensive."
     out = [
         "# Benchmarks",
         "",
@@ -151,10 +167,9 @@ def render() -> str:
         "",
         "## Why the run counts differ",
         "",
-        "A single `codespell` pass over Linux 6.12 on this machine takes **8m 12s**",
-        "wall clock (404 s user, 85% CPU — it is single-threaded). The kernel",
-        "scenarios exist to show scale behaviour and memory use, not to resolve",
-        "sub-percent differences, so spending 3½ hours of pure oracle time to move",
+        linux_line,
+        "The kernel scenarios exist to show scale behaviour and memory use, not to resolve",
+        "sub-percent differences, so spending tens of minutes of pure oracle time to move",
         "the mean by less than the reported standard deviation would be a worse",
         "experiment. The small scenarios, where the run count is cheap, use 10.",
         "",
@@ -172,7 +187,7 @@ def render() -> str:
         "## Honest notes",
         "",
         "* Peak RSS is **lower** than Python's on every scenario except the largest",
-        "  tree (93.7 MiB vs 66.6 MiB), where the port buffers each file's findings",
+        f"  tree ({large_after} vs {large_before}), where the port buffers each file's findings",
         "  so that parallel checking can still emit output in the oracle's order.",
         "  Python streams them instead. On the 50 MB stdin scenario the port needs",
         "  more memory for a different reason: it holds the whole input to split it",

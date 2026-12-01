@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+#[path = "src/dict_hash.rs"]
+mod dict_hash;
 #[path = "src/dict_parse.rs"]
 mod dict_parse;
 
@@ -86,6 +88,37 @@ fn emit_table(ident: &str, path: &Path, limit: usize) -> String {
             e.fix,
             dict_parse::rust_str(&e.reason),
         );
+    }
+    out.push_str("];\n\n");
+
+    // Static open-addressed index: slot = (hash(key) + probe) & mask, value =
+    // 1-based index into the table above (0 would collide with a real entry).
+    // Generated here so the hot lookup needs neither a binary search nor a
+    // runtime hash map build. Keep the 0.5 load factor and the shared hash.
+    let cap = (map.len() * 2).next_power_of_two().max(2);
+    let mask = cap - 1;
+    let mut slots = vec![u32::MAX; cap];
+    for (i, e) in map.values().enumerate() {
+        let mut p = dict_hash::slot(&e.key, cap);
+        while slots[p] != u32::MAX {
+            p = (p + 1) & mask;
+        }
+        slots[p] = u32::try_from(i + 1).expect("entry index fits in u32");
+    }
+    let _ = writeln!(
+        out,
+        "/// Open-addressed lookup index for `{ident}` ({cap} slots)\npub static {ident}_INDEX: &[u32] = &[",
+    );
+    for chunk in slots.chunks(16) {
+        out.push_str("    ");
+        for slot in chunk {
+            if *slot == u32::MAX {
+                out.push_str("u32::MAX, ");
+            } else {
+                let _ = write!(out, "{slot}, ");
+            }
+        }
+        out.push('\n');
     }
     out.push_str("];\n\n");
     out

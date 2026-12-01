@@ -5,6 +5,7 @@ use std::path::Path;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use crate::dict_hash;
 use crate::dict_parse;
 
 /// A baked-in dictionary entry. Produced by `build.rs`.
@@ -18,16 +19,25 @@ pub struct Entry {
 
 include!(concat!(env!("OUT_DIR"), "/builtin_dicts.rs"));
 
-/// The builtin dictionaries, in `_builtin_dictionaries` order.
-const BUILTINS: &[(&str, &[Entry])] = &[
-    ("clear", BUILTIN_CLEAR),
-    ("rare", BUILTIN_RARE),
-    ("informal", BUILTIN_INFORMAL),
-    ("usage", BUILTIN_USAGE),
-    ("code", BUILTIN_CODE),
-    ("names", BUILTIN_NAMES),
-    ("en-GB_to_en-US", BUILTIN_EN_GB_TO_EN_US),
-    ("en_to_en-OX", BUILTIN_EN_TO_EN_OX),
+/// The builtin dictionaries, in `_builtin_dictionaries` order, with the
+/// build-time-generated lookup index for each table.
+const BUILTINS: &[(&str, &[Entry], &[u32])] = &[
+    ("clear", BUILTIN_CLEAR, BUILTIN_CLEAR_INDEX),
+    ("rare", BUILTIN_RARE, BUILTIN_RARE_INDEX),
+    ("informal", BUILTIN_INFORMAL, BUILTIN_INFORMAL_INDEX),
+    ("usage", BUILTIN_USAGE, BUILTIN_USAGE_INDEX),
+    ("code", BUILTIN_CODE, BUILTIN_CODE_INDEX),
+    ("names", BUILTIN_NAMES, BUILTIN_NAMES_INDEX),
+    (
+        "en-GB_to_en-US",
+        BUILTIN_EN_GB_TO_EN_US,
+        BUILTIN_EN_GB_TO_EN_US_INDEX,
+    ),
+    (
+        "en_to_en-OX",
+        BUILTIN_EN_TO_EN_OX,
+        BUILTIN_EN_TO_EN_OX_INDEX,
+    ),
 ];
 
 /// The default `--builtin` value.
@@ -64,10 +74,16 @@ pub struct Found<'a> {
     pub reason: &'a str,
 }
 
-/// Resolve a `--builtin` name to its table.
+/// A builtin table together with its generated lookup index.
+pub type BuiltinTable = (&'static [Entry], &'static [u32]);
+
+/// Resolve a `--builtin` name to its table and generated lookup index.
 #[must_use]
-pub fn builtin(name: &str) -> Option<&'static [Entry]> {
-    BUILTINS.iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
+pub fn builtin(name: &str) -> Option<BuiltinTable> {
+    BUILTINS
+        .iter()
+        .find(|(n, _, _)| *n == name)
+        .map(|(_, t, i)| (*t, *i))
 }
 
 /// `_select_builtin_dictionary`: expand a comma separated list (including
@@ -80,13 +96,13 @@ pub fn builtin(name: &str) -> Option<&'static [Entry]> {
 /// # Errors
 /// Returns the unknown dictionary name so the caller can print the oracle's
 /// `ERROR: Unknown builtin dictionary: <name>`.
-pub fn select_builtin(option: &str) -> Result<Vec<&'static [Entry]>, String> {
+pub fn select_builtin(option: &str) -> Result<Vec<BuiltinTable>, String> {
     let mut use_names: Vec<&str> = option.split(',').collect();
     use_names.sort_unstable();
     use_names.dedup();
     if use_names.contains(&"all") {
         use_names.retain(|n| *n != "all");
-        for (n, _) in BUILTINS {
+        for (n, _, _) in BUILTINS {
             use_names.push(n);
         }
         use_names.sort_unstable();
@@ -103,7 +119,8 @@ pub fn select_builtin(option: &str) -> Result<Vec<&'static [Entry]>, String> {
 }
 
 enum Source {
-    Static(&'static [Entry]),
+    /// Sorted entries plus the build-time open-addressed lookup index.
+    Static(&'static [Entry], &'static [u32]),
     Owned(FxHashMap<String, Misspelling>),
 }
 
@@ -133,8 +150,8 @@ impl Dict {
         }
     }
 
-    pub fn push_static(&mut self, table: &'static [Entry]) {
-        self.sources.push(Source::Static(table));
+    pub fn push_static(&mut self, table: &'static [Entry], index: &'static [u32]) {
+        self.sources.push(Source::Static(table, index));
     }
 
     /// Load a `-D` dictionary file. Returns the I/O or parse error as text; the
@@ -173,14 +190,28 @@ impl Dict {
         }
         for src in self.sources.iter().rev() {
             match src {
-                Source::Static(table) => {
-                    if let Ok(i) = table.binary_search_by(|e| e.key.cmp(key)) {
-                        let e = &table[i];
-                        return Some(Found {
-                            data: e.data,
-                            fix: e.fix,
-                            reason: e.reason,
-                        });
+                Source::Static(table, index) => {
+                    // Same key equality as the old `binary_search_by`, but one
+                    // hash and at most a few probes instead of ~16 string
+                    // comparisons per token. The index is static: no map is
+                    // built at startup and nothing is shared mutably.
+                    debug_assert!(index.len().is_power_of_two());
+                    let mask = index.len() - 1;
+                    let mut p = dict_hash::slot(key, index.len());
+                    loop {
+                        let slot = index[p];
+                        if slot == u32::MAX {
+                            break;
+                        }
+                        let e = &table[(slot - 1) as usize];
+                        if e.key == key {
+                            return Some(Found {
+                                data: e.data,
+                                fix: e.fix,
+                                reason: e.reason,
+                            });
+                        }
+                        p = (p + 1) & mask;
                     }
                 }
                 Source::Owned(map) => {
@@ -208,7 +239,7 @@ impl Dict {
         self.sources
             .iter()
             .map(|s| match s {
-                Source::Static(t) => t.len(),
+                Source::Static(t, _) => t.len(),
                 Source::Owned(m) => m.len(),
             })
             .sum()
@@ -235,12 +266,17 @@ fn insert(map: &mut FxHashMap<String, Misspelling>, e: dict_parse::EntryOwned) {
 mod tests {
     use super::*;
 
+    fn push_builtin(d: &mut Dict, name: &str) {
+        let (table, index) = builtin(name).expect("known builtin");
+        d.push_static(table, index);
+    }
+
     #[test]
     fn default_builtins_are_loaded_and_sorted() {
         let tables = select_builtin(DEFAULT_BUILTIN).unwrap();
         // "clear" < "rare" alphabetically, and clear is applied first so rare wins.
         assert_eq!(tables.len(), 2);
-        assert_eq!(tables[0].len(), BUILTIN_CLEAR.len());
+        assert_eq!(tables[0].0.len(), BUILTIN_CLEAR.len());
     }
 
     #[test]
@@ -261,7 +297,7 @@ mod tests {
     )]
     fn a_dictionary_catches_a_known_typo() {
         let mut d = Dict::new();
-        d.push_static(builtin("clear").unwrap());
+        push_builtin(&mut d, "clear");
         let f = d.get("teh").expect("teh is a clear typo");
         assert_eq!(f.data, "the");
         assert!(f.fix);
@@ -271,8 +307,8 @@ mod tests {
     fn later_dictionaries_override_earlier_ones() {
         // "--builtin=rare,clear" is sorted to clear,rare, so rare wins.
         let mut d = Dict::new();
-        for t in select_builtin("rare,clear").unwrap() {
-            d.push_static(t);
+        for (t, i) in select_builtin("rare,clear").unwrap() {
+            d.push_static(t, i);
         }
         // A word in both lists resolves to the rare entry.
         let both = BUILTIN_CLEAR
@@ -292,7 +328,7 @@ mod tests {
     )]
     fn ignored_words_are_invisible() {
         let mut d = Dict::new();
-        d.push_static(builtin("clear").unwrap());
+        push_builtin(&mut d, "clear");
         assert!(d.contains("teh"));
         d.ignore_lower.insert("teh".to_string());
         assert!(!d.contains("teh"));
@@ -300,7 +336,7 @@ mod tests {
 
     #[test]
     fn builtin_tables_are_sorted_for_binary_search() {
-        for (name, table) in BUILTINS {
+        for (name, table, _) in BUILTINS {
             for w in table.windows(2) {
                 assert!(
                     w[0].key < w[1].key,
@@ -310,5 +346,23 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn static_hash_index_finds_every_key_and_nothing_else() {
+        let mut d = Dict::new();
+        for (_, table, index) in BUILTINS {
+            d.push_static(table, index);
+        }
+        for (_, table, index) in BUILTINS {
+            let mut one = Dict::new();
+            one.push_static(table, index);
+            for e in *table {
+                let found = one.get(e.key).expect("every builtin key must be found");
+                assert_eq!(found.data, e.data, "index returned the wrong entry");
+            }
+        }
+        assert!(d.get("zzzznotawordinthe dictionary").is_none());
+        assert!(d.get("").is_none());
     }
 }

@@ -10,6 +10,7 @@ pub mod case;
 mod case_tables;
 pub mod config;
 pub mod dict;
+mod dict_hash;
 pub mod dict_parse;
 pub mod engine;
 pub mod ignore;

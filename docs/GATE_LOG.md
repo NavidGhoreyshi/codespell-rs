@@ -70,3 +70,13 @@ Slices 0-8 have no individual green rows because the gate was not green for any
 of them. The verification each slice did have is recorded in its commit message
 and in `tests/e2e/cases/`, whose expectations are regenerated from the oracle on
 every push.
+
+## Slice 9 — performance pass
+
+`scripts/ub-gate.sh --slice 9` on the working tree based on `b9372a3`,
+2026-11-30: **PASS** — the same step set as slice 8 above, with UBSan still
+skipped by this toolchain. The first run caught three pedantic-lint findings in
+the new build script (two truncation casts and one uninlined format argument);
+after those were fixed the second run was green. The static dictionary index
+changes no observable behaviour: 151/151 differential cases and all three
+corpora stayed byte-identical.

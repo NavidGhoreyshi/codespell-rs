@@ -228,7 +228,7 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
             .clone()
             .unwrap_or_else(|| vec!["-".to_string()]),
     );
-    let mut tables: Vec<&'static [dict::Entry]> = Vec::new();
+    let mut tables: Vec<dict::BuiltinTable> = Vec::new();
     let mut custom: Vec<String> = Vec::new();
     for d in &dict_specs {
         if d == "-" {
@@ -259,8 +259,8 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
             let ts = dict::select_builtin(&opts.builtin).map_err(|name| {
                 usage_error(format!("ERROR: Unknown builtin dictionary: {name}"))
             })?;
-            for t in ts {
-                dict.push_static(t);
+            for (t, i) in ts {
+                dict.push_static(t, i);
             }
         } else {
             dict.load_file(Path::new(d)).map_err(Failure::Io)?;

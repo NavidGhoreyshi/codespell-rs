@@ -15,7 +15,7 @@ src/lib.rs:40: teh ==> the
 
 Parity is measured, not asserted:
 
-* **145 end-to-end cases**, every expected stdout/stderr/exit code/rewritten
+* **153 end-to-end cases**, every expected stdout/stderr/exit code/rewritten
   file generated from codespell 2.4.3 itself (`scripts/diff_oracle.py --emit`),
   never hand-written.
 * **Differential harness** (`scripts/diff-oracle.sh`) replays every case against
@@ -51,13 +51,13 @@ Release artifacts are built for `x86_64-unknown-linux-musl`,
 
 | scenario | codespell 2.4.3 | codespell-rs | speedup |
 |---|---|---|---|
-| Startup: `--version` | 136 ms ± 25 ms (10 runs) | 4 ms ± 1 ms (10 runs) | **32.57×** |
-| Startup: one small file | 380 ms ± 54 ms (10 runs) | 9 ms ± 4 ms (10 runs) | **40.07×** |
-| Medium repo: the codespell tree | 1.02 s ± 107 ms (10 runs) | 163 ms ± 81 ms (10 runs) | **6.30×** |
-| Large repo: Linux 6.12 (86,618 files) | 7m 40.4s ± 80.18 s (3 runs) | 56.07 s ± 569 ms (3 runs) | **8.21×** |
-| Large repo with `-w` (throwaway copy) | 7m 17.8s ± 1m 39.5s (2 runs) | 72.29 s ± 5.29 s (2 runs) | **6.06×** |
-| Builtins `clear,rare,informal,code,names` + 50 `-L` words + 2 `--ignore-regex`, Linux tree | 3m 50.4s ± 1.61 s (3 runs) | 83.35 s ± 1.16 s (3 runs) | **2.76×** |
-| stdin: 50 MB piped in | 25.07 s ± 4.11 s (10 runs) | 10.49 s ± 272 ms (10 runs) | **2.39×** |
+| Startup: `--version` | 55 ms ± 9 ms (10 runs) | 6 ms ± 2 ms (10 runs) | **9.18×** |
+| Startup: one small file | 155 ms ± 9 ms (10 runs) | 8 ms ± 1 ms (10 runs) | **19.86×** |
+| Medium repo: the codespell tree | 409 ms ± 18 ms (10 runs) | 58 ms ± 4 ms (10 runs) | **7.04×** |
+| Large repo: Linux 6.12 (86,618 files) | 3m 08.9s ± 2.86 s (3 runs) | 20.44 s ± 361 ms (3 runs) | **9.24×** |
+| Large repo with `-w` (throwaway copy) | 4m 03.2s ± 64.79 s (2 runs) | 27.65 s ± 641 ms (2 runs) | **8.80×** |
+| Builtins `clear,rare,informal,code,names` + 50 `-L` words + 2 `--ignore-regex`, Linux tree | 3m 21.3s ± 1.92 s (3 runs) | 29.57 s ± 1.04 s (3 runs) | **6.81×** |
+| stdin: 50 MB piped in | 24.93 s ± 925 ms (10 runs) | 4.45 s ± 182 ms (10 runs) | **5.61×** |
 
 Every number above is generated from the recorded `bench-results/*.json` by
 `scripts/render-bench.py`; nothing is typed by hand. Full method, hardware,
@@ -92,7 +92,7 @@ in the table rather than buried.
 `pip install` per environment, and `chardet` for `-e`. The port is one static
 executable with the dictionaries compiled in: no data files to locate, no
 `PYTHONPATH`, nothing to keep in sync between a CI image and a developer's
-laptop. Startup drops from ~136 ms to a few milliseconds because nothing is
+laptop. Startup drops from ~55 ms to a few milliseconds because nothing is
 imported.
 
 ## Compatibility

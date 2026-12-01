@@ -10,3 +10,6 @@ rustc: rustc 1.100.1 (20ddd0171 2026-11-25)
 codespell-version: codespell-rs 0.1.0 (codespell 2.4.3)
 corpora: linux 6.12 sha256 b1a2562be56e42afb3f8489d4c2a7ac472ac23098f1ef1c1e40da601f54625eb
 corpora: codespell v2.4.3 git 57b21406f092110c18776e39b0bda50d37c945c8
+
+note: BEFORE and AFTER were both re-measured on 2026-12-01; the earlier 2026-11-30 BEFORE set was ~2x slower from host state (cold cache/throttling), so it is not mixed into this table.
+note: A/B vs pre-change binary (alternating, same session): Linux 44.64/43.88 -> 21.70/21.68 s; medium 112 -> 63 ms; stdin 8.49 -> 4.60 s; --version 6.05 -> 5.90 ms; one file 7.64 -> 7.51 ms.
