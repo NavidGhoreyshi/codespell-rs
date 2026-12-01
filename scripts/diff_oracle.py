@@ -83,6 +83,10 @@ def read_spec(case: Path) -> dict:
                 spec["env"][k] = v
     if (case / "skip").exists():
         spec["skip"] = (case / "skip").read_text(encoding="utf-8").strip()
+    if sys.platform == "win32" and (case / "skip-windows").exists():
+        spec["skip"] = (
+            case / "skip-windows"
+        ).read_text(encoding="utf-8").strip()
     # Cases that exercise a port extension the oracle does not have. Their
     # expectations are hand-written and derived from the nearest oracle case.
     if (case / "no-oracle").exists():

@@ -1,0 +1,1 @@
+Directory symlinks need developer mode or admin rights on Windows; the Unix E2E job covers this case.

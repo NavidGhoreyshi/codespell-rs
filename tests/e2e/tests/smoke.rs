@@ -222,6 +222,13 @@ fn e2e_cases_match_the_oracle() {
             eprintln!("skip {}: {}", case.name, reason.trim());
             continue;
         }
+        // Windows checkout/CI cannot create directory symlinks without
+        // developer mode or admin rights; the case is exercised on Unix.
+        if cfg!(windows) && case.dir.join("skip-windows").exists() {
+            let reason = std::fs::read_to_string(case.dir.join("skip-windows")).unwrap_or_default();
+            eprintln!("skip {} on windows: {}", case.name, reason.trim());
+            continue;
+        }
         // `no-oracle`: the oracle cannot run this (port extension). The
         // expectations are hand-written, so the case still runs here.
         if let Ok(why) = std::fs::read_to_string(case.dir.join("no-oracle")) {

@@ -1,4 +1,3 @@
 ./.hidden.txt:1: teh ==> the
 ./a.txt:1: teh ==> the
-./visible/.dot.txt:1: teh ==> the
 ./.hiddendir/b.txt:1: teh ==> the
