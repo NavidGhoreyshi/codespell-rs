@@ -205,10 +205,23 @@ fn normalise(bytes: &[u8], work: &Path) -> Vec<u8> {
         .replace("\r\n", "\n");
     // Windows prints `codespell.exe` and backslash paths; the snapshots are
     // generated on Linux, so compare the platform's output in POSIX spelling.
+    // Only rewrite path-shaped lines: config errors quote literal `\r\n`.
     #[cfg(windows)]
-    let text = text
-        .replace("codespell.exe", "codespell")
-        .replace('\\', "/");
+    let text = {
+        let text = text.replace("codespell.exe", "codespell");
+        let mut out = String::with_capacity(text.len());
+        for (i, line) in text.split('\n').enumerate() {
+            if i > 0 {
+                out.push('\n');
+            }
+            if line.starts_with(".\\") || line.starts_with("@CWD@\\") {
+                out.push_str(&line.replace('\\', "/"));
+            } else {
+                out.push_str(line);
+            }
+        }
+        out
+    };
     text.into_bytes()
 }
 

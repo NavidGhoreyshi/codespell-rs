@@ -1,0 +1,4 @@
+# E2E fixtures and snapshots are byte-exact. A Windows checkout must not
+# convert LF to CRLF: several cases test CRLF/encoding handling and the
+# expected files are emitted on Linux.
+tests/e2e/cases/** -text
