@@ -12,7 +12,7 @@ unexplained differences.
 ## D1. `--version` prints the port's version as well
 
 **Upstream:** prints `2.4.3` (the bare Python package version).
-**This port:** prints `codespell-rs 0.1.0 (codespell 2.4.3)`.
+**This port:** prints `codespell-rs 0.2.0 (codespell 2.4.3)`.
 
 Deliberate: a drop-in replacement that claims to *be* 2.4.3 makes bug reports
 ambiguous, and the port version is the one that changes. Scripts that parse
@@ -107,3 +107,19 @@ Python's `\w` is `Alphabetic ∪ N ∪ {_}`; Rust's is
 `Alphabetic ∪ M ∪ Nd ∪ Pc ∪ Join_Control`. The port writes the default word
 class out explicitly as `[\p{Alphabetic}\p{N}_\-'\u{2019}]` to match Python,
 which is verified over every code point by a generated fixture.
+
+## D10. Non-UTF-8 filenames
+
+Upstream raises `UnicodeEncodeError` when it prints a finding for a path that is
+not valid UTF-8; the port renders the path lossily (`U+FFFD`) and continues.
+The finding count and exit code are otherwise correct. This is deliberate: a
+lossy display is more useful than aborting a whole tree over one filename, but
+it is an observable difference for callers that parse paths byte-for-byte.
+
+## D11. `-w` write failures
+
+If the rewrite cannot be written, upstream raises `PermissionError` (or another
+`OSError`), prints a traceback, and exits 1 after the `FIXED:` line. The port
+prints `ERROR: <io error>` after `FIXED:`, leaves the file untouched, and exits
+1; it does not reproduce Python's traceback text. The `EX_DATAERR` (65)
+`--exit-non-zero-on-fix` extension is not used for a failed write.

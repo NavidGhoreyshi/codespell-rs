@@ -5,6 +5,26 @@ BEFORE = Python codespell 2.4.3. AFTER = this port. Both measured with
 every figure below is machine-generated from the recorded
 `bench-results/*.json` files by `scripts/render-bench.py`.
 
+> **Profile note.** The AFTER figures were recorded with the old `release`
+> profile, which still had overflow checks and debug assertions, and before
+> `-w` switched from temp-file rename to in-place writes. The shipped
+> `release` profile now omits those checks (`release-ub` carries them for the
+> gate). A same-session A/B measured 1.25x on CPython `Lib` and 1.31x on the
+> Linux tree; an independent rerun measured **1.10x** profile-only and
+> **1.14x** baseline-to-current. Direction confirmed, magnitude load-sensitive.
+> Re-run `scripts/bench.sh after` before citing new absolute numbers.
+>
+> **RSS note.** The large-tree RSS row below (99.2 MiB) is the pre-streaming
+> measurement. Files over 4 MiB are now read in bounded line batches; observed
+> post-streaming peaks are **~57 MiB quiet / ~62 MiB default** (51–62 MiB across
+> sessions; Python: 66.3 MiB, typos 1.53.0: 68.9 MiB). `-w` memory scales with
+> fix count: one-fix 25 MiB peaks at **65.3 MiB** (oracle 70.4 MiB); dense
+> `-w` can exceed the oracle, but the exact figure is fixture-shaped (independent
+> runs measured 232.1 vs oracle 187.3 MiB and 423.8 vs 360.2 MiB on two
+> fixtures). The 50 MB stdin figure is **~73 MiB with default output or `-q 9`**;
+> findings stream for a sole stdin target, so the former 503 MiB output buffer
+> is gone. `-w` still buffers one large file at a time.
+
 ## Machine and versions
 
 ```
@@ -87,11 +107,17 @@ scripts/render-bench.py       # regenerate this file
 
 ## Honest notes
 
-* Peak RSS is **lower** than Python's on every scenario except the largest
-  tree (99.2 MiB vs 66.3 MiB), where the port buffers each file's findings
-  so that parallel checking can still emit output in the oracle's order.
-  Python streams them instead. On the 50 MB stdin scenario the port needs
-  more memory for a different reason: it holds the whole input to split it
+* Peak RSS on the read-path scenarios is now **lower** than Python's, including
+  the largest tree (**~57 MiB quiet / ~62 MiB default vs 66.3 MiB**; observed
+  51–62 MiB across sessions) after files over 4 MiB switched to a bounded
+  streaming reader. The 99.2 MiB table row predates that change.
+* `-w` memory scales with the number of fixes, not just file size. One-fix
+  25 MiB peaks at 65.3 MiB (oracle 70.4 MiB); dense `-w` can exceed the oracle,
+  but the exact peak is fixture-shaped (232.1 vs 187.3 MiB and 423.8 vs
+  360.2 MiB on two fixtures), so "lower everywhere" does not hold for dense `-w`.
+* The 50 MB stdin scenario is **~73 MiB with default output or `-q 9`**: a sole
+  stdin target streams findings through a block-buffered stdout handle. `-s`
+  and `--count` still buffer their final block for output-order parity.
 * The `-w` scenario measures writing, so it is dominated by I/O on both
   sides and shows the smallest speedup of the set.
 * No scenario was tuned to flatter the port: the same flags and the same

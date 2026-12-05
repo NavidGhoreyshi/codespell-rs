@@ -83,8 +83,10 @@ pub struct CheckOutcome {
     pub stderr: String,
     pub bad_count: i64,
     pub changed: bool,
+    /// A `-w` rewrite was attempted but the file could not be written.
+    pub write_failed: bool,
     /// Full replacement content, present only when `changed`.
-    pub lines: Option<Vec<String>>,
+    pub lines: Option<String>,
     /// Per-file summary increments, merged by the CLI in file order.
     pub summary: Vec<(String, u32)>,
 }
@@ -127,6 +129,19 @@ impl Default for Options {
             ignore_sic: false,
             context: None,
         }
+    }
+}
+
+impl Options {
+    /// Modes that need the whole file in memory (or must not write while a
+    /// streamed reader still holds it). Keep this in one place so new flags do
+    /// not silently miss the streaming exclusion list.
+    #[must_use]
+    pub fn needs_whole_file(&self) -> bool {
+        self.write_changes
+            || self.context.is_some()
+            || self.interactive > 0
+            || self.hard_encoding_detection
     }
 }
 

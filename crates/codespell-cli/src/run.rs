@@ -1,8 +1,8 @@
 //! Putting it together: the body of `_codespell.main`.
 
-use std::collections::BTreeMap;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
+use std::path::Path;
+use std::sync::{Condvar, Mutex};
 
 use codespell_core::config::{self, Section};
 use codespell_core::dict::{self, Dict};
@@ -74,7 +74,7 @@ fn parse_all(
     for tf in &toml_files {
         match config::read_toml(
             Path::new(tf),
-            toml_required && tf == first.toml.as_ref().unwrap(),
+            toml_required && first.toml.as_deref() == Some(tf.as_str()),
         ) {
             Ok(Some(sec)) => {
                 for (k, v) in sec.iter() {
@@ -228,34 +228,12 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
             .clone()
             .unwrap_or_else(|| vec!["-".to_string()]),
     );
-    let mut tables: Vec<dict::BuiltinTable> = Vec::new();
-    let mut custom: Vec<String> = Vec::new();
-    for d in &dict_specs {
-        if d == "-" {
-            match dict::select_builtin(&opts.builtin) {
-                Ok(ts) => tables.extend(ts),
-                Err(name) => {
-                    return Err(usage_error(format!(
-                        "ERROR: Unknown builtin dictionary: {name}"
-                    )))
-                }
-            }
-        } else {
-            if !Path::new(d).is_file() {
-                return Err(usage_error(format!(
-                    "ERROR: cannot find dictionary file: {d}"
-                )));
-            }
-            custom.push(d.clone());
-        }
-    }
 
     // Order matters: the spec list interleaves builtins and custom files.
     let mut dict = Dict::new();
     dict.ignore_lower = ignore_lower;
     for d in &dict_specs {
         if d == "-" {
-            // Re-walk the same expansion so interleaving is preserved.
             let ts = dict::select_builtin(&opts.builtin).map_err(|name| {
                 usage_error(format!("ERROR: Unknown builtin dictionary: {name}"))
             })?;
@@ -263,10 +241,14 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
                 dict.push_static(t, i);
             }
         } else {
+            if !Path::new(d).is_file() {
+                return Err(usage_error(format!(
+                    "ERROR: cannot find dictionary file: {d}"
+                )));
+            }
             dict.load_file(Path::new(d)).map_err(Failure::Io)?;
         }
     }
-    let _ = (tables, custom);
 
     let colors = opts.colors;
     let summary_on = opts.summary;
@@ -345,6 +327,16 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
         .map_err(|e| Failure::Io(e.to_string()))?;
 
     let interactive = engine_opts.interactive > 0;
+    // Large files are read and decoded whole. Four workers holding a 24 MB
+    // file plus its decoded String at once dominate peak RSS on the Linux
+    // tree, so admit at most two large files at a time. Small files stay fully
+    // parallel; output order is unchanged because results are still emitted
+    // in discovery order.
+    let large_read = ReadGate::new(2);
+    let stream_stdin = targets.len() == 1
+        && targets[0].display == "-"
+        && !engine_opts.summary
+        && !engine_opts.count;
     let outcomes: Vec<CheckOutcome> = if interactive {
         let mut sink = StdoutPrompter {
             out: std::io::stdout(),
@@ -352,50 +344,93 @@ fn run(_prog: &str, mut opts: Args, used_cfg_files: &[String]) -> Result<i32, Fa
         };
         let mut v = Vec::new();
         for t in &targets {
-            v.push(check_one(&engine, t, Some(&mut sink)));
+            v.push(check_one(
+                &engine,
+                t,
+                Some(&mut sink),
+                &large_read,
+                stream_stdin,
+            ));
         }
         v
     } else {
         use rayon::prelude::*;
         targets
             .par_iter()
-            .map(|t| check_one(&engine, t, None))
+            .map(|t| check_one(&engine, t, None, &large_read, stream_stdin))
             .collect()
     };
 
     let mut bad_count = 0i64;
     let mut any_changed = false;
+    let mut any_write_failed = false;
     let mut summary_items: Vec<(String, u32)> = Vec::new();
-    {
-        let mut out = std::io::stdout().lock();
-        let mut err = std::io::stderr().lock();
-        let mut wrote_stdin_body = false;
-        for o in &outcomes {
-            let _ = out.write_all(o.stdout.as_bytes());
-            let _ = err.write_all(o.stderr.as_bytes());
-            bad_count += o.bad_count;
-            any_changed |= o.changed;
-            summary_items.extend(o.summary.iter().cloned());
-            if o.stdout.starts_with("---\n") {
-                wrote_stdin_body = true;
-            }
-        }
-        let _ = wrote_stdin_body;
-        if summary_on {
-            let merged = merge_summary(summary_items);
-            let _ = writeln!(out, "\n-------8<-------\nSUMMARY:");
-            let _ = writeln!(out, "{}", codespell_core::report::format_summary(&merged));
-        }
-        if opts.count {
-            let _ = writeln!(err, "{bad_count}");
-        }
-        let _ = out.flush();
-        let _ = err.flush();
+    let mut out = std::io::stdout().lock();
+    let mut err = std::io::stderr().lock();
+    for o in &outcomes {
+        any_write_failed |= o.write_failed;
+        emit_outcome(
+            &mut out,
+            &mut err,
+            o,
+            &mut bad_count,
+            &mut any_changed,
+            &mut summary_items,
+        );
     }
+    finish_output(
+        &mut out,
+        &mut err,
+        summary_on,
+        opts.count,
+        bad_count,
+        summary_items,
+    );
 
-    // Port extension: `-w` normally exits 0 even when it rewrote files.
-    let non_zero = bad_count > 0 || (opts.exit_non_zero_on_fix && any_changed);
-    Ok(if non_zero { EX_DATAERR } else { EX_OK })
+    // A failed write is an I/O error, not a successful fix. Python exits 1
+    // when the write raises; keep the 65 extension for findings-only runs.
+    Ok(if any_write_failed {
+        1
+    } else if bad_count > 0 || (opts.exit_non_zero_on_fix && any_changed) {
+        EX_DATAERR
+    } else {
+        EX_OK
+    })
+}
+
+fn emit_outcome(
+    out: &mut impl Write,
+    err: &mut impl Write,
+    o: &CheckOutcome,
+    bad_count: &mut i64,
+    any_changed: &mut bool,
+    summary_items: &mut Vec<(String, u32)>,
+) {
+    let _ = out.write_all(o.stdout.as_bytes());
+    let _ = err.write_all(o.stderr.as_bytes());
+    *bad_count += o.bad_count;
+    *any_changed |= o.changed;
+    summary_items.extend(o.summary.iter().cloned());
+}
+
+fn finish_output(
+    out: &mut impl Write,
+    err: &mut impl Write,
+    summary_on: bool,
+    count: bool,
+    bad_count: i64,
+    summary_items: Vec<(String, u32)>,
+) {
+    if summary_on {
+        let merged = merge_summary(summary_items);
+        let _ = writeln!(out, "\n-------8<-------\nSUMMARY:");
+        let _ = writeln!(out, "{}", codespell_core::report::format_summary(&merged));
+    }
+    if count {
+        let _ = writeln!(err, "{bad_count}");
+    }
+    let _ = out.flush();
+    let _ = err.flush();
 }
 
 /// Best-effort translation of a Rust regex error into Python `re.error`'s
@@ -452,46 +487,147 @@ fn flatten(arguments: &[String]) -> Vec<String> {
     out
 }
 
+/// Above this size, only one file is read and decoded at a time. The Linux
+/// tree has 34 files over 4 MiB (up to 24 MiB); four whole-file buffers in
+/// flight otherwise dominate peak RSS.
+const LARGE_FILE_BYTES: u64 = 4 * 1024 * 1024;
+
+/// A small counting gate. `Mutex<()>` admitted one large whole-file read; two
+/// permits let a pair overlap without allowing every worker to hold a file-sized
+/// buffer at once.
+struct ReadGate {
+    permits: Mutex<usize>,
+    available: Condvar,
+}
+
+struct ReadPermit<'a> {
+    gate: &'a ReadGate,
+}
+
+impl ReadGate {
+    fn new(permits: usize) -> Self {
+        Self {
+            permits: Mutex::new(permits),
+            available: Condvar::new(),
+        }
+    }
+
+    fn acquire(&self) -> ReadPermit<'_> {
+        let mut permits = self
+            .permits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while *permits == 0 {
+            permits = self
+                .available
+                .wait(permits)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        *permits -= 1;
+        ReadPermit { gate: self }
+    }
+}
+
+impl Drop for ReadPermit<'_> {
+    fn drop(&mut self) {
+        let mut permits = self
+            .gate
+            .permits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *permits += 1;
+        self.gate.available.notify_one();
+    }
+}
+
+/// Check the stdin target. When it is the sole target and no whole-file mode
+/// is active, write findings through a block-buffered stdout handle instead of
+/// retaining the (potentially hundreds-of-MB) output string.
+fn check_stdin(
+    engine: &Engine<'_>,
+    stream_stdin: bool,
+    interact: Option<&mut StdoutPrompter>,
+) -> CheckOutcome {
+    let mut stdin = std::io::stdin().lock();
+    let text = match engine::read_stdin_text(&mut stdin) {
+        Ok(t) => t,
+        Err(e) => {
+            return CheckOutcome {
+                stderr: format!("ERROR: {e}\n"),
+                ..CheckOutcome::default()
+            };
+        }
+    };
+    if stream_stdin && engine.can_stream() {
+        let mut buffered = buffered_stdout();
+        let out = {
+            let mut sink = FmtWriter(&mut *buffered);
+            engine.check_text_to("-", &text, &mut sink)
+        };
+        let _ = buffered.flush();
+        return out;
+    }
+    let mut o = engine.check_text_with("-", &text, interact);
+    if o.changed {
+        // `parse_file` prints the rewritten content after a `---` marker.
+        let mut s = String::from("---\n");
+        if let Some(body) = &o.lines {
+            s.push_str(body);
+        }
+        s.push_str(&o.stdout);
+        o.stdout = s;
+        o.lines = None;
+    }
+    o
+}
+
 /// Check one target, writing the file when `-w` changed it.
 fn check_one(
     engine: &Engine<'_>,
     target: &Target,
-    mut interact: Option<&mut StdoutPrompter>,
+    interact: Option<&mut StdoutPrompter>,
+    large_read: &ReadGate,
+    stream_stdin: bool,
 ) -> CheckOutcome {
     if target.display == "-" {
-        let mut stdin = std::io::stdin().lock();
-        let text = match engine::read_stdin_text(&mut stdin) {
-            Ok(t) => t,
-            Err(e) => {
-                return CheckOutcome {
-                    stderr: format!("ERROR: {e}\n"),
-                    ..CheckOutcome::default()
-                };
-            }
-        };
-        let mut o = engine.check_text_with(
-            "-",
-            &text,
-            interact.as_deref_mut().map(|i| i as &mut dyn Interact),
-        );
-        if o.changed {
-            // `parse_file` prints the rewritten content after a `---` marker.
-            let mut s = String::from("---\n");
-            if let Some(lines) = &o.lines {
-                for l in lines {
-                    s.push_str(l);
-                }
-            }
-            s.push_str(&o.stdout);
-            o.stdout = s;
-        }
-        return o;
+        return check_stdin(engine, stream_stdin, interact);
     }
 
     let path = &target.path;
-    if !path.is_file() {
+    let metadata = match std::fs::metadata(path) {
+        Ok(m) => m,
+        Err(e) => {
+            let mut o = CheckOutcome::default();
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                o.stderr = format!("WARNING: Permission denied: {}\n", target.display);
+            }
+            return o;
+        }
+    };
+    if !metadata.is_file() {
         return CheckOutcome::default();
     }
+    let large = metadata.len() > LARGE_FILE_BYTES;
+    let streaming = large && engine.can_stream();
+    // Only whole-file reads need the one-at-a-time slot. The streaming path
+    // holds no file-sized buffer, so gating it would serialize CPU for no
+    // memory benefit. If streaming falls back to the buffered decoder, take
+    // the slot before that read.
+    let _large_guard = if large && !streaming {
+        Some(large_read.acquire())
+    } else {
+        None
+    };
+
+    let _fallback_guard = if streaming {
+        if let Some(o) = try_stream_large(engine, target, path) {
+            return o;
+        }
+        Some(large_read.acquire())
+    } else {
+        None
+    };
+
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) => {
@@ -510,26 +646,89 @@ fn check_one(
         return o;
     }
     let (body, encoding, warn) = if engine.opts.hard_encoding_detection {
-        decode_detected(&bytes, engine.opts.quiet_level)
+        decode_detected(&bytes)
     } else {
-        text::decode_internal(&target.display, &bytes, engine.opts.quiet_level)
+        text::decode_internal_owned(&target.display, bytes, engine.opts.quiet_level)
     };
     o.stderr = warn;
     let mut res = engine.check_text_with(&target.display, &body, interact);
     res.stderr = format!("{}{}", o.stderr, res.stderr);
     if res.changed {
-        if let Some(lines) = &res.lines {
-            if let Err(e) = write_atomic(path, lines, encoding) {
+        if let Some(body) = &res.lines {
+            if let Err(e) = write_in_place(path, body, encoding) {
                 use std::fmt::Write as _;
                 let _ = writeln!(res.stderr, "ERROR: {e}");
+                res.write_failed = true;
             }
         }
+        // The rewritten content has been written; keep it out of the result
+        // buffer so a `-w` run does not retain every changed file.
+        res.lines = None;
     }
     res
 }
 
+/// Try the bounded streaming path for a large file. `None` means the caller
+/// should retry through the buffered decoder (for example, invalid UTF-8).
+fn try_stream_large(engine: &Engine<'_>, target: &Target, path: &Path) -> Option<CheckOutcome> {
+    let mut file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(e) => return Some(io_outcome(&e, &target.display)),
+    };
+    let mut head = [0u8; 1024];
+    let mut n = 0usize;
+    while n < head.len() {
+        match file.read(&mut head[n..]) {
+            Ok(0) => break,
+            Ok(read) => n += read,
+            Err(e) => return Some(io_outcome(&e, &target.display)),
+        }
+    }
+    if !text::is_text_file(&head[..n]) {
+        let mut o = CheckOutcome::default();
+        if engine.opts.quiet_level & Quiet::BINARY_FILE == 0 {
+            o.stderr = format!("WARNING: Binary file: {}\n", target.display);
+        }
+        return Some(o);
+    }
+    if file.seek(SeekFrom::Start(0)).is_err() {
+        return None;
+    }
+    engine.check_reader(&target.display, BufReader::new(file))
+}
+
+fn io_outcome(e: &std::io::Error, display: &str) -> CheckOutcome {
+    let mut o = CheckOutcome::default();
+    if e.kind() == std::io::ErrorKind::PermissionDenied {
+        o.stderr = format!("WARNING: Permission denied: {display}\n");
+    }
+    o
+}
+
+struct FmtWriter<'a, W: Write + ?Sized>(&'a mut W);
+
+impl<W: Write + ?Sized> std::fmt::Write for FmtWriter<'_, W> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.0.write_all(s.as_bytes()).map_err(|_| std::fmt::Error)
+    }
+}
+
+/// Rust's `Stdout` is line-buffered, which turns one finding per line into one
+/// syscall per finding. Open the underlying descriptor as a File and wrap it in
+/// a block buffer; fall back to stdout where `/dev/stdout` is unavailable.
+fn buffered_stdout() -> Box<dyn Write> {
+    #[cfg(unix)]
+    if let Ok(file) = std::fs::OpenOptions::new().write(true).open("/dev/stdout") {
+        return Box::new(std::io::BufWriter::with_capacity(256 * 1024, file));
+    }
+    Box::new(std::io::BufWriter::with_capacity(
+        64 * 1024,
+        std::io::stdout(),
+    ))
+}
+
 /// `-e`: chardet-equivalent detection. Divergences are documented.
-fn decode_detected(bytes: &[u8], quiet: u32) -> (String, Encoding, String) {
+fn decode_detected(bytes: &[u8]) -> (String, Encoding, String) {
     let mut det = chardetng::EncodingDetector::new();
     det.feed(bytes, true);
     let enc = det.guess(None, true);
@@ -545,9 +744,8 @@ fn decode_detected(bytes: &[u8], quiet: u32) -> (String, Encoding, String) {
     } else if enc == encoding_rs::UTF_8 {
         (0, "utf-8")
     } else {
-        (2, leak_label(label))
+        (2, label)
     };
-    let _ = quiet;
     (
         decoded.into_owned(),
         Encoding::Detected { label, index },
@@ -555,46 +753,15 @@ fn decode_detected(bytes: &[u8], quiet: u32) -> (String, Encoding, String) {
     )
 }
 
-fn leak_label(label: &str) -> &'static str {
-    // chardetng returns labels from a fixed, static table.
-    match label {
-        "windows-1252" => "Windows-1252",
-        "ISO-8859-1" => "ISO-8859-1",
-        "UTF-8" => "utf-8",
-        "UTF-16LE" => "UTF-16LE",
-        "UTF-16BE" => "UTF-16BE",
-        other => Box::leak(other.to_string().into_boxed_str()),
-    }
-}
-
-/// Write a fixed file atomically, preserving the original permissions and
-/// following symlinks the way `open(path, "w")` would.
-fn write_atomic(path: &Path, lines: &[String], encoding: Encoding) -> std::io::Result<()> {
-    let target: PathBuf = match std::fs::symlink_metadata(path) {
-        Ok(m) if m.file_type().is_symlink() => std::fs::canonicalize(path)?,
-        _ => path.to_path_buf(),
-    };
-    let mut body = String::with_capacity(lines.iter().map(String::len).sum());
-    for l in lines {
-        body.push_str(l);
-    }
-    let encoded = text::encode(&body, encoding);
-    let dir = target.parent().unwrap_or_else(|| Path::new("."));
-    let tmp = dir.join(format!(
-        ".{}.codespell-rs.tmp",
-        target
-            .file_name()
-            .map_or_else(|| "out".into(), |f| f.to_string_lossy())
-    ));
-    {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(&encoded)?;
-        f.sync_all().ok();
-    }
-    if let Ok(m) = std::fs::metadata(&target) {
-        let _ = std::fs::set_permissions(&tmp, m.permissions());
-    }
-    std::fs::rename(&tmp, &target)
+/// Write a fixed file the way `open(path, "w")` does: truncate and rewrite the
+/// existing inode in place, following symlinks. That preserves hardlinks,
+/// ownership, permissions, ACLs and xattrs, all of which a temp-file rename
+/// would replace. It also means `-w` is not crash-atomic, exactly like the
+/// oracle.
+fn write_in_place(path: &Path, body: &str, encoding: Encoding) -> std::io::Result<()> {
+    let encoded = text::encode(body, encoding);
+    let mut f = std::fs::File::create(path)?;
+    f.write_all(&encoded)
 }
 
 /// Prompt driver: flushes buffered findings, asks, reads a line.
@@ -628,5 +795,33 @@ fn print_out(s: &str) {
     let _ = out.flush();
 }
 
-#[allow(unused)]
-fn unused(_: BTreeMap<String, u32>) {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn write_in_place_keeps_hardlinks_shared() {
+        let dir =
+            std::env::temp_dir().join(format!("codespell-rs-hardlink-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let original = dir.join("original.txt");
+        let link = dir.join("link.txt");
+        fs::write(&original, "teh\n").unwrap();
+        fs::hard_link(&original, &link).unwrap();
+
+        write_in_place(&original, "the\n", Encoding::Utf8).unwrap();
+
+        assert_eq!(fs::read_to_string(&link).unwrap(), "the\n");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(
+                fs::metadata(&original).unwrap().ino(),
+                fs::metadata(&link).unwrap().ino()
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

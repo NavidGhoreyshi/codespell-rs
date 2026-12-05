@@ -36,7 +36,7 @@ if [[ "$WHO" == "before" ]]; then
 else
     BIN="$RUSTBIN"
     [[ -x "$BIN" ]] || { echo "missing rust binary: $BIN; run cargo build --release" >&2; exit 1; }
-    label="codespell-rs $(cat "${ROOT}/VERSION" 2>/dev/null || echo 0.1.0) (rust)"
+    label="codespell-rs $(cat "${ROOT}/VERSION" 2>/dev/null || echo 0.2.0) (rust)"
 fi
 
 # ---------------------------------------------------------------- fixtures

@@ -44,9 +44,9 @@ file /tmp/codespell-rs
 
 ## 3. Publish to crates.io
 
-This is irreversible for a given version: crates.io never lets `0.1.0` be
+This is irreversible for a given version: crates.io never lets `0.2.0` be
 reused, even after `cargo yank`. Confirm the version first, then publish core
-before the CLI (the CLI's path dependency carries `version = "0.1.0"`).
+before the CLI (the CLI's path dependency carries `version = "0.2.0"`).
 
 ```sh
 cargo login              # once per machine; stores a token in ~/.cargo/credentials.toml

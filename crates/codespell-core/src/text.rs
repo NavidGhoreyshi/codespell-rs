@@ -112,14 +112,37 @@ pub fn decode_internal(
         // `open_with_internal`: the UnicodeDecodeError warning is printed
         // while still on the utf-8 attempt, then the next attempt announces
         // itself.
-        if quiet_level & crate::report::Quiet::ENCODING == 0 {
-            let _ = writeln!(
-                warn,
-                "WARNING: Cannot decode file using encoding \"utf-8\": {filename}"
-            );
-            warn.push_str("WARNING: Trying next encoding \"iso-8859-1\"\n");
-        }
+        encoding_warning(filename, quiet_level, &mut warn);
         (decode_latin1(bytes), Encoding::Latin1, warn)
+    }
+}
+
+/// Same result as [`decode_internal`], but consumes the byte buffer so the
+/// valid-UTF-8 path reuses its allocation instead of copying a whole file.
+#[must_use]
+pub fn decode_internal_owned(
+    filename: &str,
+    bytes: Vec<u8>,
+    quiet_level: u32,
+) -> (String, Encoding, String) {
+    let mut warn = String::new();
+    match String::from_utf8(bytes) {
+        Ok(s) => (s, Encoding::Utf8, warn),
+        Err(e) => {
+            encoding_warning(filename, quiet_level, &mut warn);
+            let bytes = e.into_bytes();
+            (decode_latin1(&bytes), Encoding::Latin1, warn)
+        }
+    }
+}
+
+fn encoding_warning(filename: &str, quiet_level: u32, warn: &mut String) {
+    if quiet_level & crate::report::Quiet::ENCODING == 0 {
+        let _ = writeln!(
+            warn,
+            "WARNING: Cannot decode file using encoding \"utf-8\": {filename}"
+        );
+        warn.push_str("WARNING: Trying next encoding \"iso-8859-1\"\n");
     }
 }
 

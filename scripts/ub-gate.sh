@@ -13,7 +13,7 @@
 #   5  E2E smoke suite under AddressSanitizer
 #   6  E2E smoke suite under UndefinedBehaviorSanitizer
 #   7  cargo careful test
-#   8  release build (overflow-checks + debug-assertions) running the full E2E suite
+#   8  release-ub build (overflow-checks + debug-assertions) running the full E2E suite
 #   9  cargo deny check (licenses, advisories, bans) + cargo audit
 #  10  cargo fuzz, 60s per target (tokenizer, dictionary parser, config parser)
 set -uo pipefail
@@ -146,14 +146,14 @@ if [[ $FAST -eq 0 ]]; then
 fi
 
 # ---------------------------------------------------------------- 8. release + overflow
-step "release build (overflow-checks, debug-assertions) + full E2E"
+step "release-ub build (overflow-checks, debug-assertions) + full E2E"
 export CARGO_TARGET_DIR="$ROOT/target/gate-release"
-if cargo build --release -p codespell-rs 2>&1 | tail -3 \
-   && CODESPELL_BIN="$CARGO_TARGET_DIR/release/codespell-rs" \
-      cargo test -p e2e --release 2>&1 | tail -12; then
+if cargo build --profile release-ub -p codespell-rs 2>&1 | tail -3 \
+   && CODESPELL_BIN="$CARGO_TARGET_DIR/release-ub/codespell-rs" \
+      cargo test -p e2e --profile release-ub 2>&1 | tail -12; then
     record release-overflow pass
 else
-    record release-overflow fail "release/overflow E2E failed"
+    record release-overflow fail "release-ub/overflow E2E failed"
 fi
 unset CARGO_TARGET_DIR
 

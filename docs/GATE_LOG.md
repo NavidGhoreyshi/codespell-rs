@@ -23,7 +23,7 @@ not have UB" - and only the first one held continuously.
 | E2E under AddressSanitizer | pass |
 | E2E under UndefinedBehaviorSanitizer | **skipped - not in this toolchain** |
 | cargo careful | pass |
-| release build with `overflow-checks` + `debug-assertions`, full E2E | pass |
+| `release-ub` build with `overflow-checks` + `debug-assertions`, full E2E | pass |
 | cargo deny + cargo audit | pass |
 | fuzz: tokenizer / dict_parse / config_parse, 60 s each | pass |
 
@@ -42,9 +42,10 @@ separated list of sanitizers: `address`, `cfi`, `dataflow`, `hwaddress`,
 Recording that as a failure would report a property of the toolchain as if it
 were a property of this code, so the gate detects the rejection and records a
 skip with rustc's message. The coverage is not abandoned: `cargo careful`
-instruments the same checks, and the release profile keeps `overflow-checks`
-and `debug-assertions` on, so the E2E suite runs against a binary that traps
-arithmetic UB. What is genuinely missing is UBSan's coverage inside
+instruments the same checks, and the `release-ub` profile keeps
+`overflow-checks` and `debug-assertions` on, so the E2E suite runs against a
+binary that traps arithmetic UB. The shipped `release` profile does not carry
+those checks. What is genuinely missing is UBSan's coverage inside
 dependencies' sanitizer runtime, which is worth re-attempting on a toolchain
 that has it.
 

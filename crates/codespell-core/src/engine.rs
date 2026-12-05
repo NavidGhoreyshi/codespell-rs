@@ -28,6 +28,9 @@ use crate::word::{self, Pattern};
 pub const URI_REGEX_DEF: &str =
     r"(\b(?:https?|[ts]?ftp|file|git|smb)://[^\s]+|\b[\w.%+-]+@[\w.-]+\b)";
 
+/// Lines buffered per batch by the streaming reader.
+const STREAM_BATCH: usize = 256;
+
 /// Prompt sink for `-i`: the engine writes the question into the stdout buffer,
 /// then reads one line from the terminal.
 pub trait Interact {
@@ -120,7 +123,11 @@ impl<'d> Engine<'d> {
             self.check_filename(filename, &mut out, &mut summary);
         }
 
-        let fragments = self.fragments(text);
+        let fragments = if filename == "-" && self.multiline_re.is_none() {
+            stdin_fragments(text)
+        } else {
+            self.fragments(text)
+        };
         let mut changes: Vec<(usize, String, String)> = Vec::new();
         // Global line index -> rewritten text. Python mutates `lines[i]` in
         // place, so later matches on the same line (and the interactive prompt)
@@ -132,12 +139,15 @@ impl<'d> Engine<'d> {
             if *is_ignored {
                 continue;
             }
+            let mut next_line_ignore = None;
             let (bad, made) = self.parse_lines(
                 filename,
                 *start_line,
                 lines,
+                &mut next_line_ignore,
                 &mut overlay,
                 &mut out.stdout,
+                None,
                 &mut summary,
                 interact.as_deref_mut(),
             );
@@ -145,14 +155,21 @@ impl<'d> Engine<'d> {
             changes.extend(made);
         }
 
-        // Reassemble the file only when something actually changed.
+        // Reassemble the file only when something actually changed. Build one
+        // String directly: a Vec<String> here doubles the file's memory and
+        // forces the writer to join it again.
         if !changes.is_empty() {
-            let mut rebuilt = Vec::with_capacity(fragments.iter().map(|f| f.2.len()).sum());
+            let capacity: usize = fragments
+                .iter()
+                .flat_map(|(_, _, lines)| lines.iter())
+                .map(|line| line.len())
+                .sum();
+            let mut rebuilt = String::with_capacity(capacity);
             for (_, start_line, lines) in &fragments {
                 for (i, line) in lines.iter().enumerate() {
                     match overlay.get(&(start_line + i)) {
-                        Some(new) => rebuilt.push(new.clone()),
-                        None => rebuilt.push((*line).to_string()),
+                        Some(new) => rebuilt.push_str(new),
+                        None => rebuilt.push_str(line),
                     }
                 }
             }
@@ -181,6 +198,116 @@ impl<'d> Engine<'d> {
         }
         out.summary = summary.into_iter().collect();
         out
+    }
+
+    /// Check stdin and write each finding straight to `stdout` instead of
+    /// retaining the whole output string. Only valid for the non-writing,
+    /// non-interactive path; the caller chooses it when `-` is the sole target.
+    pub fn check_text_to(
+        &self,
+        filename: &str,
+        text: &str,
+        stdout: &mut dyn std::fmt::Write,
+    ) -> CheckOutcome {
+        debug_assert!(!self.opts.write_changes);
+        let mut out = CheckOutcome::default();
+        let mut summary: BTreeMap<String, u32> = BTreeMap::new();
+        let mut overlay: BTreeMap<usize, String> = BTreeMap::new();
+        let mut scratch = String::new();
+
+        for (is_ignored, start_line, lines) in &stdin_fragments(text) {
+            if *is_ignored {
+                continue;
+            }
+            let mut next_line_ignore = None;
+            let (bad, _) = self.parse_lines(
+                filename,
+                *start_line,
+                lines,
+                &mut next_line_ignore,
+                &mut overlay,
+                &mut scratch,
+                Some(&mut *stdout),
+                &mut summary,
+                None::<&mut dyn Interact>,
+            );
+            out.bad_count += bad;
+        }
+        out.summary = summary.into_iter().collect();
+        out
+    }
+
+    /// Whether a file can be checked incrementally. Modes that need the whole
+    /// file (`-w`, context, interactive prompts, multiline ignore) fall back to
+    /// the buffered path.
+    #[must_use]
+    pub fn can_stream(&self) -> bool {
+        !self.opts.needs_whole_file() && self.multiline_re.is_none()
+    }
+
+    /// Check a UTF-8 file in bounded line batches. Returns `None` for invalid
+    /// UTF-8 (the caller retries through the buffered decoder, which owns the
+    /// Latin-1 fallback).
+    #[must_use]
+    pub fn check_reader<R: BufRead>(&self, filename: &str, mut reader: R) -> Option<CheckOutcome> {
+        if !self.can_stream() {
+            return None;
+        }
+        let mut out = CheckOutcome::default();
+        let mut summary: BTreeMap<String, u32> = BTreeMap::new();
+        if filename != "-" && self.opts.check_filenames {
+            self.check_filename(filename, &mut out, &mut summary);
+        }
+        let mut overlay = BTreeMap::new();
+        let mut next_line_ignore: Option<Vec<String>> = None;
+        let mut batch: Vec<String> = Vec::with_capacity(STREAM_BATCH);
+        let mut start_line = 0usize;
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            let n = reader.read_until(b'\n', &mut buf).ok()?;
+            if n == 0 {
+                break;
+            }
+            let chunk = std::str::from_utf8(&buf).ok()?;
+            for line in text::split_lines_keep_ends(chunk) {
+                batch.push(line.to_string());
+                if batch.len() == STREAM_BATCH {
+                    let refs: Vec<&str> = batch.iter().map(String::as_str).collect();
+                    let (bad, _) = self.parse_lines(
+                        filename,
+                        start_line,
+                        &refs,
+                        &mut next_line_ignore,
+                        &mut overlay,
+                        &mut out.stdout,
+                        None,
+                        &mut summary,
+                        None::<&mut dyn Interact>,
+                    );
+                    out.bad_count += bad;
+                    start_line += batch.len();
+                    batch.clear();
+                }
+            }
+        }
+        if !batch.is_empty() {
+            let refs: Vec<&str> = batch.iter().map(String::as_str).collect();
+            let (bad, _) = self.parse_lines(
+                filename,
+                start_line,
+                &refs,
+                &mut next_line_ignore,
+                &mut overlay,
+                &mut out.stdout,
+                None,
+                &mut summary,
+                None::<&mut dyn Interact>,
+            );
+            out.bad_count += bad;
+        }
+        out.summary = summary.into_iter().collect();
+        Some(out)
     }
 
     fn colorize(
@@ -274,14 +401,15 @@ impl<'d> Engine<'d> {
         filename: &str,
         start_line: usize,
         lines: &[&str],
+        next_line_ignore: &mut Option<Vec<String>>,
         overlay: &mut BTreeMap<usize, String>,
         stdout: &mut String,
+        mut sink: Option<&mut dyn std::fmt::Write>,
         summary: &mut BTreeMap<String, u32>,
         mut interact: Option<&mut I>,
     ) -> (i64, Vec<(usize, String, String)>) {
         let mut bad_count = 0i64;
         let mut changes_made: Vec<(usize, String, String)> = Vec::new();
-        let mut next_line_ignore: Option<Vec<String>> = None;
 
         for i in 0..lines.len() {
             let line_index = start_line + i;
@@ -305,7 +433,7 @@ impl<'d> Engine<'d> {
             if line.contains(ignore::IGNORE_NEXT_LINE_TAG) {
                 if let Some((_, _, words)) = ignore::search_ignore_next_line(line) {
                     directive_words = ignore::split_words(&words);
-                    next_line_ignore = Some(directive_words.clone());
+                    *next_line_ignore = Some(directive_words.clone());
                 }
             }
             if line.is_empty() || self.exclude_lines.contains(line) {
@@ -465,14 +593,25 @@ impl<'d> Engine<'d> {
                 }
                 let (cf, cl, cw, cr) = self.colorize(filename, line_number + 1, token, &fixword);
                 if filename != "-" {
-                    let _ = writeln!(stdout, "{cf}:{cl}: {cw} ==> {cr}{reason_suffix}");
-                } else if self.opts.stdin_single_line {
-                    let _ = writeln!(stdout, "{cl}: {cw} ==> {cr}{reason_suffix}");
-                } else {
-                    let _ = writeln!(
+                    write_out(
                         stdout,
-                        "{cl}: {}\n\t{cw} ==> {cr}{reason_suffix}",
-                        text::strip(line)
+                        &mut sink,
+                        format_args!("{cf}:{cl}: {cw} ==> {cr}{reason_suffix}\n"),
+                    );
+                } else if self.opts.stdin_single_line {
+                    write_out(
+                        stdout,
+                        &mut sink,
+                        format_args!("{cl}: {cw} ==> {cr}{reason_suffix}\n"),
+                    );
+                } else {
+                    write_out(
+                        stdout,
+                        &mut sink,
+                        format_args!(
+                            "{cl}: {}\n\t{cw} ==> {cr}{reason_suffix}\n",
+                            text::strip(line)
+                        ),
                     );
                 }
             }
@@ -540,6 +679,15 @@ fn py_splitlines(text: &str) -> Vec<&str> {
                 }
             }
             0x0b | 0x0c | 0x1c | 0x1d | 0x1e => (1, true),
+            // Python's splitlines also treats NEL (U+0085), LINE SEPARATOR
+            // (U+2028) and PARAGRAPH SEPARATOR (U+2029) as line boundaries.
+            0xC2 if i + 1 < bytes.len() && bytes[i + 1] == 0x85 => (2, true),
+            0xE2 if i + 2 < bytes.len()
+                && bytes[i + 1] == 0x80
+                && matches!(bytes[i + 2], 0xA8 | 0xA9) =>
+            {
+                (3, true)
+            }
             _ => (1, false),
         };
         if split {
@@ -582,11 +730,34 @@ fn sub_word_bounded(line: &str, token: &str, fixword: &str) -> String {
             start = q;
             from = q;
         } else {
-            from = p + 1;
+            // Advance by one character, not one byte: the token may start with
+            // a multi-byte character, and slicing mid-character panics.
+            from = p + token.chars().next().map_or(1, char::len_utf8);
         }
     }
     out.push_str(&line[start..]);
     out
+}
+
+/// stdin uses `sys.stdin.readlines()` semantics: only `\n` is a line boundary,
+/// and a lone `\r` stays inside the line. A `\r\n` pair is already normalized
+/// to `\n` by `read_stdin_text`.
+fn stdin_fragments(text: &str) -> Vec<(bool, usize, Vec<&str>)> {
+    vec![(false, 0, text.split_inclusive('\n').collect())]
+}
+
+/// Write a finding to the streaming sink when one is active, otherwise append
+/// it to the buffered stdout string used by the multi-file path.
+fn write_out(
+    stdout: &mut String,
+    sink: &mut Option<&mut dyn std::fmt::Write>,
+    args: std::fmt::Arguments<'_>,
+) {
+    if let Some(out) = sink.as_mut() {
+        let _ = out.write_fmt(args);
+    } else {
+        let _ = stdout.write_fmt(args);
+    }
 }
 
 /// `print_context`: `>` marks the matching line, `:` its neighbours.
@@ -685,15 +856,43 @@ fn ask_for_word_fix<I: Interact + ?Sized>(
     (fix, fixword)
 }
 
-/// Read stdin as text the way `sys.stdin` does: UTF-8 with universal newline
-/// translation (`\r\n` and `\r` both become `\n`).
+/// Read stdin as text the way codespell's `sys.stdin.readlines()` sees it:
+/// UTF-8 with `\r\n` translated to `\n`; a lone `\r` is content and stays in
+/// the line.
+///
+/// One output buffer, normalized in a single pass. The obvious
+/// `lossy.into_owned().replace("\r\n", "\n").replace('\r', "\n")` both changes
+/// lone-CR semantics and keeps extra full-size strings alive.
 /// # Errors
 /// The reader failed, for example on a closed or interrupted stdin.
 pub fn read_stdin_text(reader: &mut impl BufRead) -> std::io::Result<String> {
     let mut raw = Vec::new();
     reader.read_to_end(&mut raw)?;
-    let s = String::from_utf8_lossy(&raw).into_owned();
-    Ok(s.replace("\r\n", "\n").replace('\r', "\n"))
+    let text = match String::from_utf8(raw) {
+        Ok(s) => s,
+        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+    };
+    // LF-only input is already in the target form; return the owned buffer
+    // instead of allocating a second full-size string.
+    if !text.as_bytes().contains(&b'\r') {
+        return Ok(text);
+    }
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(bytes.len());
+    let mut start = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\r' && i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+            out.push_str(&text[start..i]);
+            out.push('\n');
+            i += 2;
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    out.push_str(&text[start..]);
+    Ok(out)
 }
 
 /// Why the engine could not be built. The CLI turns this into a usage error
@@ -708,5 +907,73 @@ impl std::fmt::Display for EngineError {
         match self {
             EngineError::Regex(e) => write!(f, "{e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{py_splitlines, read_stdin_text, sub_word_bounded, Engine, EngineInputs};
+
+    #[test]
+    fn sub_word_bounded_skips_a_multibyte_token_inside_a_word() {
+        // The second occurrence starts inside `xéé`, so the scan must advance
+        // by one character (two bytes for `é`), not one byte.
+        assert_eq!(sub_word_bounded("éé xéé", "éé", "ee"), "ee xéé");
+    }
+
+    #[test]
+    fn sub_word_bounded_leaves_boundary_mismatches_alone() {
+        assert_eq!(sub_word_bounded("teh xteh", "teh", "the"), "the xteh");
+    }
+
+    #[test]
+    fn stdin_normalizes_crlf_but_keeps_lone_cr() {
+        let input = b"a\r\nb\rc\nd\n";
+        assert_eq!(read_stdin_text(&mut &input[..]).unwrap(), "a\nb\rc\nd\n");
+    }
+
+    #[test]
+    fn splitlines_handles_unicode_line_separators() {
+        assert_eq!(
+            py_splitlines("a\u{85}b\u{2028}c\u{2029}d"),
+            vec!["a\u{85}", "b\u{2028}", "c\u{2029}", "d"]
+        );
+    }
+
+    #[test]
+    fn streaming_reader_matches_buffered_text_across_batches() {
+        use crate::dict::{self, Dict};
+        use crate::report::Options;
+
+        let mut dict = Dict::new();
+        for (table, index) in dict::select_builtin("clear,rare").unwrap() {
+            dict.push_static(table, index);
+        }
+        let opts = Options {
+            summary: true,
+            ..Options::default()
+        };
+        let engine = Engine::new(&dict, opts, EngineInputs::default()).unwrap();
+
+        let mut text = String::new();
+        for i in 0..300 {
+            match i {
+                10 => text.push_str("recieve\n"),
+                // The directive is the last line of the first 256-line batch;
+                // the ignored typo is the first line of the next batch.
+                255 => text.push_str("# codespell:ignore-next-line teh\n"),
+                256 => text.push_str("teh\n"),
+                _ => text.push_str("ok\n"),
+            }
+        }
+
+        let whole = engine.check_text("f", &text);
+        let stream = engine
+            .check_reader("f", std::io::Cursor::new(text.as_bytes()))
+            .expect("valid UTF-8 stream");
+        assert_eq!(whole.stdout, stream.stdout);
+        assert_eq!(whole.stderr, stream.stderr);
+        assert_eq!(whole.bad_count, stream.bad_count);
+        assert_eq!(whole.summary, stream.summary);
     }
 }

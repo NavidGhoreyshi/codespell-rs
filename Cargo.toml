@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/codespell-core", "crates/codespell-cli", "tests/e2e"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.82"
 license = "GPL-2.0-only"
@@ -31,7 +31,12 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 panic = "abort"
-# Required by the UB-mode gate: a "release" build that still traps integer
-# overflow and keeps debug assertions. See scripts/ub-gate.sh.
+strip = "symbols"
+
+# The UB gate needs a release-shaped binary that still traps arithmetic
+# overflow and keeps debug assertions. Production releases do not: the checks
+# cost measurable throughput. scripts/ub-gate.sh builds this profile.
+[profile.release-ub]
+inherits = "release"
 overflow-checks = true
 debug-assertions = true

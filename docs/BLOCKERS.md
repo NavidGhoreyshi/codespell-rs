@@ -27,10 +27,10 @@ outside hyperfine's timing window. The corpus was re-fetched and verified
 byte-clean (58,239 findings again) and scenarios 4 and 5 were re-measured from
 scratch.
 
-**Lesson:** a hardlink farm is only disposable if nothing writes in place. This
-is also why the port's own `-w` uses a temp file plus rename - which would have
-been safe here - but compatibility requires matching the oracle's output, not
-its write strategy.
+**Lesson:** a hardlink farm is only disposable if nothing writes in place. The
+port now writes in place too, matching `open(path, "w")`, so the same warning
+applies to both binaries; the `-w` scenario extracts a private copy from the
+pinned tarball for every run.
 
 ### B1. `git clone` of torvalds/linux stalls on the ref advertisement
 

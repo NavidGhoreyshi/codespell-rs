@@ -15,7 +15,7 @@ src/lib.rs:40: teh ==> the
 
 Parity is measured, not asserted:
 
-* **153 end-to-end cases**, every expected stdout/stderr/exit code/rewritten
+* **154 end-to-end cases**, every expected stdout/stderr/exit code/rewritten
   file generated from codespell 2.4.3 itself (`scripts/diff_oracle.py --emit`),
   never hand-written.
 * **Differential harness** (`scripts/diff-oracle.sh`) replays every case against
@@ -24,7 +24,7 @@ Parity is measured, not asserted:
   codespell's own source produce byte-identical findings on stdout *and*
   stderr, with identical exit codes.
 * **UB-mode gate**: miri, AddressSanitizer, UndefinedBehaviorSanitizer, cargo
-  careful, a release build with overflow checks, cargo-deny + cargo-audit and
+  careful, a `release-ub` build with overflow checks, cargo-deny + cargo-audit and
   three fuzz targets. Results per slice in `docs/GATE_LOG.md`.
 
 Anything that knowingly differs is listed in [`docs/DIVERGENCES.md`](docs/DIVERGENCES.md).
@@ -81,11 +81,18 @@ runs against the live oracle on every push.
 **Honest caveats.** The port is *not* faster in every scenario: the
 option-heavy and stdin runs gain the least (5.6-6.8x), because they are
 dominated by per-line Python work the port has already eliminated elsewhere,
-and the `-w` scenario includes writing tens of thousands of files. Peak RSS is
-lower than Python's everywhere except the largest tree (99.2 MiB vs 66.3 MiB),
-where the port buffers each file's findings so that parallel checking can still
-emit output in the oracle's order; Python streams them. All of it is reported
-in the table rather than buried.
+and the `-w` scenario includes writing tens of thousands of files. Peak RSS on
+the read-path scenarios is now lower than Python's, including the largest tree
+(**~57 MiB quiet / ~62 MiB default vs 66.3 MiB**; observed 51–62 MiB across
+runs) after files over 4 MiB switched to a bounded streaming reader. Two
+qualifications matter: `-w` memory scales with the number of fixes, and a dense
+25 MiB file can exceed the oracle; the exact peak is fixture-shaped (an
+independent run measured **232.1 MiB vs the oracle's 187.3 MiB** on one fixture,
+and 423.8 vs 360.2 MiB on another). The 50 MB stdin figure is **~73 MiB** with
+default output or `-q 9` after findings stream instead of being buffered.
+The 99.2 MiB table entry predates the streaming change. The absolute timings in
+the table also predate the release-profile split, so they are conservative;
+see the notes at the top of `BENCHMARKS.md`.
 
 **Why a single binary matters.** Python codespell needs an interpreter, a
 `pip install` per environment, and `chardet` for `-e`. The port is one static
@@ -130,7 +137,7 @@ to the port keeps its skip globs, ignore lists and quiet level.
 
 ```yaml
 - repo: https://github.com/NavidGhoreyshi/codespell-rs
-  rev: v0.1.0
+  rev: v0.2.0
   hooks:
   - id: codespell-rs
 ```

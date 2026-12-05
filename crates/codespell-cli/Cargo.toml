@@ -16,7 +16,7 @@ name = "codespell-rs"
 path = "src/main.rs"
 
 [dependencies]
-codespell-core = { path = "../codespell-core", version = "0.1.0" }
+codespell-core = { path = "../codespell-core", version = "0.2.0" }
 regex.workspace = true
 fancy-regex.workspace = true
 rayon.workspace = true
